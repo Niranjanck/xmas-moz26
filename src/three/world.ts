@@ -376,8 +376,8 @@ const CT={group:new T.Group(),pts:null,ok:false};
   const pts=[];if(d)for(let y=0;y<h;y+=3)for(let xx=0;xx<w;xx+=3)if(d[(y*w+xx)*4+3]>128)pts.push([xx/w-.5,.5-y/h]);
   if(pts.length<8)for(let i=0;i<60;i++)pts.push([rnd(-.3,.3),rnd(-.4,.4)]);return cache[key]=pts}
  // layout: d d : d d : d d : d d, labels under each pair
- const DW=1,DH=1.35,CW=.42,GAP=.18,slots=[];let x=0;
- for(let g=0;g<4;g++){const start=x;for(let k=0;k<2;k++){slots.push({kind:'d',x:x+DW/2,w:DW,h:DH,n:560,ch:''});x+=DW}
+ const DW=1,DH=1.35,CW=.42,GAP=.34,DG=.16,slots=[];let x=0;
+ for(let g=0;g<4;g++){const start=x;for(let k=0;k<2;k++){slots.push({kind:'d',x:x+DW/2,w:DW,h:DH,n:560,ch:''});x+=DW+(k<1?DG:0)}
   slots.push({kind:'l',x:(start+x)/2,y:-1.05,w:2.4,h:.46,n:0,ch:['DAYS','HOURS','MINUTES','SECONDS'][g]});
   if(g<3){x+=GAP;slots.push({kind:'c',x:x+CW/2,w:CW,h:DH,n:110,ch:':'});x+=CW+GAP}}
  const total=x;slots.forEach(s=>s.x-=total/2);CT.width=total;
@@ -389,15 +389,15 @@ const CT={group:new T.Group(),pts:null,ok:false};
    size[i]=lab?rnd(.045,.07):rnd(.085,.13);shade[i]=.7+.3*(p[1]+.5)+rnd(-.08,.08);
    if(s.started){K[i]=900;V[i*2]*=.2;V[i*2+1]*=.2}}s.started=true}
  for(let i=WISP;i<N;i++){TG[i*2]=rnd(-total*.6,total*.6);TG[i*2+1]=rnd(-1.5,1.2);size[i]=rnd(.25,.5);shade[i]=rnd(.5,.75)}
- const labelDraw=[];
+ const labelDraw=[],labelMeshes=[];
  slots.filter(s=>s.kind==='l').forEach(s=>{const c=document.createElement('canvas');c.width=640;c.height=120;const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;
   const draw=()=>{const x=c.getContext('2d');if(!x||!x.clearRect)return;x.clearRect(0,0,640,120);x.font='700 64px Outfit, "Segoe UI", Arial, sans-serif';try{x.letterSpacing='10px'}catch(e){}x.textAlign='center';x.textBaseline='middle';
    x.shadowColor='rgba(220,230,255,.55)';x.shadowBlur=18;x.fillStyle='#e6ecf8';x.fillText(s.ch,320,62);x.shadowBlur=0;x.fillText(s.ch,320,62);tx.needsUpdate=true};draw();labelDraw.push(draw);
-  const m=new T.Mesh(new T.PlaneGeometry(s.w,s.w*120/640),new T.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,fog:false,toneMapped:false,color:0xd8dde8}));m.position.set(s.x,s.y,0);m.renderOrder=-2;G.add(m)});
+  const m=new T.Mesh(new T.PlaneGeometry(s.w,s.w*120/640,40,1),new T.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,fog:false,toneMapped:false,color:0xd8dde8}));m.position.set(s.x,s.y,0);m.userData.x=s.x;m.userData.y=s.y;m.userData.base=Float32Array.from(m.geometry.attributes.position.array);m.renderOrder=-2;G.add(m);labelMeshes.push(m)});
  try{document.fonts&&document.fonts.ready.then(()=>{for(const k in cache)delete cache[k];slots.forEach(s=>{if(s.kind!=='l')s.done=false});labelDraw.forEach(f=>f())})}catch(e){}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('size',new T.BufferAttribute(size,1));g.setAttribute('shade',new T.BufferAttribute(shade,1));g.setAttribute('seed',new T.BufferAttribute(seed,1));
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:{uPx:{value:600},uScale:{value:10},uMap:{value:soft},uFade:{value:1}},
-  vertexShader:'attribute float size;attribute float shade;attribute float seed;uniform float uPx;uniform float uScale;varying float vS;varying float vW;void main(){vS=shade;vW=step(99.,seed);vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=size*uScale*uPx/-mv.z;gl_Position=projectionMatrix*mv;}',
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:{uGrow:{value:0},uHalf:{value:6},uCy:{value:0},uPx:{value:600},uScale:{value:10},uMap:{value:soft},uFade:{value:1}},
+  vertexShader:'attribute float size;attribute float shade;attribute float seed;uniform float uPx;uniform float uScale;uniform float uGrow;uniform float uHalf;uniform float uCy;varying float vS;varying float vW;void main(){vS=shade;vW=step(99.,seed);vec3 q=position;float e=q.x/uHalf;float g=1.+uGrow*e*e;q.y=uCy+(q.y-uCy)*g;vec4 mv=modelViewMatrix*vec4(q,1.);gl_PointSize=size*g*uScale*uPx/-mv.z;gl_Position=projectionMatrix*mv;}',
   fragmentShader:'uniform sampler2D uMap;uniform float uFade;varying float vS;varying float vW;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.22,d);vec3 lo=vec3(.50,.54,.66),hi=vec3(.74,.76,.80);vec3 c=mix(lo,hi,clamp(vS,0.,1.));gl_FragColor=vec4(c,a*.9*uFade);}'});
  const pts=new T.Points(g,mat);pts.frustumCulled=false;pts.renderOrder=-3;G.add(pts);CT.pts=pts;CT.mat=mat;
  // interaction (local coordinates on the text plane)
@@ -406,17 +406,27 @@ const CT={group:new T.Group(),pts:null,ok:false};
  CT.blast=(l,r=1.1,s=9)=>{for(let i=0;i<N;i++){const dx=P[i*2]-l.x,dy=P[i*2+1]-l.y,d=Math.hypot(dx,dy)+1e-3;if(d<r){K[i]=6.5;const f=(1-d/r)*s;V[i*2]+=dx/d*f+rnd(-1,1);V[i*2+1]+=dy/d*f+rnd(-.5,1.5)}}};
  CT.drag=(l,dx,dy,r=.8)=>{for(let i=0;i<N;i++){const ex=P[i*2]-l.x,ey=P[i*2+1]-l.y,d=Math.hypot(ex,ey);if(d<r){K[i]=6.5;const f=(1-d/r);V[i*2]+=dx*f*14;V[i*2+1]+=dy*f*14}}};
  CT.hover=(l)=>{for(let i=0;i<N;i++){const ex=P[i*2]-l.x,ey=P[i*2+1]-l.y,d=Math.hypot(ex,ey)+1e-3;if(d<.45){const f=(1-d/.45)*.6;V[i*2]+=ex/d*f;V[i*2+1]+=ey/d*f}}};
- const Y=new T.Vector3(0,1,0),dir=new T.Vector3();CT.px=600;CT.aspect=16/9;
+ const dir=new T.Vector3(),up=new T.Vector3();CT.px=600;CT.aspect=16/9;
  upd.push((t,dt)=>{
   // which digits to show
   let ms=0;try{const tg=getTarget();ms=tg?Math.max(0,tg-Date.now()):(17*864e5)}catch(e){}
   const on=ms>0;G.visible=on;if(!on)return;
   const v=[Math.min(99,Math.floor(ms/864e5)),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60].map(n=>String(n).padStart(2,'0')).join('');
   let di=0;slots.forEach(s=>{if(s.kind==='d')setSlot(s,v[di++]);else if(s.kind==='c')setSlot(s,':')});
-  // place in the sky, facing the camera
-  dir.set(-camera.position.x,0,-camera.position.z).normalize();const wide=CT.aspect>1.2;dir.applyAxisAngle(Y,wide?.07:0);
-  const D=110,el=wide?.492:.5;G.position.copy(camera.position).addScaledVector(dir,Math.cos(el)*D);G.position.y=camera.position.y+Math.sin(el)*D;G.lookAt(camera.position);
-  const vf=camera.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*CT.aspect),Wd=2*D*Math.tan(hf)*(wide?.47:.7),sc=Wd/total;G.scale.setScalar(sc);
+  // pinned to the camera's own frame: always level, horizontally centred, near the top of the screen
+  const wide=CT.aspect>1.2,D=110,vf=camera.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*CT.aspect);
+  dir.set(0,0,-1).applyQuaternion(camera.quaternion);up.set(0,1,0).applyQuaternion(camera.quaternion);
+  G.quaternion.copy(camera.quaternion);
+  G.position.copy(camera.position).addScaledVector(dir,D).addScaledVector(up,D*Math.tan(vf)*(wide?.64:.56));
+  const GROW=wide?1.15:.7,Wd=2*D*Math.tan(hf)*(wide?.57:.82),sc=Wd/total;G.scale.setScalar(sc);
+  // pincushion: both ends grow taller about the clock's own centre line, the middle stays short
+  mat.uniforms.uGrow.value=GROW;mat.uniforms.uHalf.value=total/2;
+  // digits flare equally up and down about their own centre; each label word hangs from the digits' bottom edge,
+  // follows the same curve, and is tilted along it so the bottom edge mirrors the top
+  const gf=x=>{const e=Math.min(1,Math.abs(x)/(total/2));return 1+GROW*e*e},Df=x=>DH/2*(gf(x)-1);
+  for(const m of labelMeshes){const a=m.geometry.attributes.position,b=m.userData.base,lx=m.userData.x;
+   for(let q=0;q<a.count;q++){const bx=b[q*3],wx=lx+bx;a.setY(q,-Df(wx)+b[q*3+1]*gf(wx))}
+   a.needsUpdate=true}
   mat.uniforms.uScale.value=sc;mat.uniforms.uPx.value=CT.px;
   // physics: spring back to target, billowing
   const h=Math.min(dt,.12),sub=Math.max(2,Math.ceil(h/.0167)),hh=h/sub;
