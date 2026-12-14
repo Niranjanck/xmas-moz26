@@ -1,0 +1,50 @@
+// @ts-nocheck
+// Inline SVG artwork (static strings, plus the 2D fallback vehicles used when WebGL is unavailable).
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function veh(k,c,n){if(k==='koala'||k==='koalaB')return koalaSvg(esc(c),k==='koalaB');if(k==='cycle')k='bike';c=esc(c);
+ if(k==='f1')return`<svg class="f1" viewBox="0 0 140 70"><g class="speed"><line x1="-10" y1="30" x2="8" y2="30"/><line x1="-20" y1="42" x2="2" y2="42"/><line x1="-6" y1="52" x2="10" y2="52"/></g>
+ <circle class="pf" cx="10" cy="46" r="5"/><circle class="pf b" cx="10" cy="46" r="5"/><circle class="pf c" cx="10" cy="46" r="5"/>
+ <g class="body"><rect x="12" y="22" width="6" height="22" fill="#222"/><rect x="6" y="18" width="24" height="7" rx="2" fill="${c}"/>
+ <path d="M18 46 L28 34 L58 32 L70 24 L88 24 L94 32 L124 36 L138 44 L136 50 L18 50 Z" fill="${c}" stroke="#0004" stroke-width="1.5"/>
+ <path d="M70 24 Q79 14 88 24 Z" fill="#111"/><circle cx="79" cy="23" r="6" fill="#ffd166" stroke="#111" stroke-width="1.5"/><rect x="76" y="21" width="9" height="3" fill="#111"/>
+ <circle cx="104" cy="41" r="7" fill="#fff"/><text x="104" y="45" font-size="10" font-weight="900" text-anchor="middle" fill="#111" font-family="Orbitron">${n}</text>
+ <rect x="124" y="48" width="16" height="4" fill="#222"/></g>
+ <g class="wh"><circle cx="38" cy="52" r="12" fill="#111"/><circle cx="38" cy="52" r="5" fill="#9aa"/><rect x="36.5" y="41" width="3" height="22" fill="#555"/></g>
+ <g class="wh"><circle cx="114" cy="53" r="11" fill="#111"/><circle cx="114" cy="53" r="4.5" fill="#9aa"/><rect x="112.5" y="43" width="3" height="20" fill="#555"/></g></svg>`;
+ if(k==='bike')return`<svg class="bike" viewBox="0 0 130 80"><g class="whole">
+ <circle class="pf" cx="8" cy="58" r="4"/><circle class="pf b" cx="8" cy="58" r="4"/>
+ <g class="wh"><circle cx="28" cy="62" r="15" fill="#111"/><circle cx="28" cy="62" r="6" fill="#bbb"/><rect x="26.5" y="48" width="3" height="28" fill="#555"/></g>
+ <g class="wh"><circle cx="100" cy="62" r="15" fill="#111"/><circle cx="100" cy="62" r="6" fill="#bbb"/><rect x="98.5" y="48" width="3" height="28" fill="#555"/></g>
+ <path d="M28 62 L52 40 L84 40 L100 62" fill="none" stroke="#333" stroke-width="5"/><path d="M40 46 Q62 26 92 36 L98 46 L60 52 Z" fill="${c}" stroke="#0004" stroke-width="1.5"/>
+ <path d="M84 40 L92 24" stroke="#333" stroke-width="4"/><path d="M58 38 L70 18 L86 26" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="76" cy="12" r="9" fill="${c}" stroke="#111" stroke-width="2"/><path d="M78 9 L86 12 L78 15 Z" fill="#7fe9ff"/><path d="M60 40 L66 54 L74 54" fill="none" stroke="#24304f" stroke-width="6" stroke-linecap="round"/></g></svg>`;
+ if(k==='run')return`<svg class="run" viewBox="0 0 130 80"><g class="whole" transform="translate(45 0)">
+ <circle cx="20" cy="12" r="9" fill="#f1c7a0" stroke="#111" stroke-width="1.5"/><path d="M11 9 Q20 -2 29 9" fill="#ff3b5c"/><circle cx="23" cy="11" r="1.6" fill="#111"/><path d="M20 16 q4 3 7 0" stroke="#111" fill="none" stroke-width="1.5"/>
+ <circle class="sw" cx="10" cy="14" r="2.2" fill="#7fe9ff"/>
+ <rect x="11" y="21" width="18" height="24" rx="6" fill="${c}" stroke="#0004" stroke-width="1.5"/><text x="20" y="38" font-size="10" font-weight="900" text-anchor="middle" fill="#111" font-family="Orbitron">${n}</text>
+ <g class="lg"><rect x="13" y="44" width="6" height="26" rx="3" fill="#24304f"/><rect x="9" y="66" width="12" height="5" rx="2" fill="#111"/></g>
+ <g class="lg b"><rect x="21" y="44" width="6" height="26" rx="3" fill="#24304f"/><rect x="21" y="66" width="12" height="5" rx="2" fill="#111"/></g>
+ <g class="lg b"><rect x="6" y="23" width="5" height="20" rx="2.5" fill="${c}"/></g><g class="lg"><rect x="29" y="23" width="5" height="20" rx="2.5" fill="${c}"/></g></g></svg>`;
+ return`<svg class="snail" viewBox="0 0 130 80"><text class="zz" x="70" y="18">z</text><text class="zz b" x="78" y="12">z</text><g class="whole">
+ <path d="M14 70 Q10 58 30 58 L96 58 Q110 58 112 44 L116 44 Q118 64 104 70 Z" fill="#c9e88a" stroke="#6a8a3a" stroke-width="2"/>
+ <g class="eye"><path d="M104 46 L100 28" stroke="#6a8a3a" stroke-width="3"/><circle cx="100" cy="26" r="5" fill="#fff" stroke="#6a8a3a" stroke-width="1.5"/><circle cx="101" cy="27" r="2" fill="#111"/></g>
+ <g class="eye"><path d="M110 46 L114 30" stroke="#6a8a3a" stroke-width="3"/><circle cx="114" cy="28" r="5" fill="#fff" stroke="#6a8a3a" stroke-width="1.5"/><circle cx="115" cy="29" r="2" fill="#111"/></g>
+ <circle cx="58" cy="40" r="22" fill="${c}" stroke="#0005" stroke-width="2"/><path d="M58 40 m0 -4 a4 4 0 1 1 -4 4 a8 8 0 1 1 8 8 a12 12 0 1 1 -12 -12 a16 16 0 1 1 16 16" fill="none" stroke="#0006" stroke-width="2.5"/></g></svg>`}
+function koalaSvg(c,b){return`<svg viewBox="0 0 130 80"><ellipse cx="58" cy="58" rx="40" ry="20" fill="#8e9097"/>${b?`<path d="M22 64 Q24 34 60 34 Q92 34 96 64 Z" fill="${c}"/><path d="M22 64 L96 64" stroke="#fff" stroke-width="3"/>`:''}<circle cx="96" cy="50" r="20" fill="#8e9097"/><circle cx="84" cy="34" r="10" fill="#8e9097"/><circle cx="84" cy="34" r="6" fill="#d9d9dc"/><circle cx="108" cy="34" r="10" fill="#8e9097"/><circle cx="108" cy="34" r="6" fill="#d9d9dc"/><ellipse cx="104" cy="54" rx="6" ry="8" fill="#1b1b1f"/><path d="M90 46 q4 3 8 0" stroke="#222" stroke-width="2" fill="none"/></svg>`}
+const IC={
+flag:'<svg viewBox="0 0 64 64"><path d="M10 6 L6 60" stroke="#e8ecf6" stroke-width="4" stroke-linecap="round"/><defs><pattern id="ck" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#fff"/><rect width="5" height="5" fill="#111"/><rect x="5" y="5" width="5" height="5" fill="#111"/></pattern></defs><path d="M10 8 Q24 2 34 9 T58 9 L55 33 Q44 26 32 32 T8 32 Z" fill="url(#ck)" stroke="#111" stroke-width="1"/></svg>',
+flag2:'<svg viewBox="0 0 64 40"><defs><pattern id="ck2" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#7d84b8"/><rect width="4" height="4" fill="#2b2f55"/><rect x="4" y="4" width="4" height="4" fill="#2b2f55"/></pattern></defs><path d="M6 4 Q22 0 32 6 T60 6 L54 32 Q42 26 30 32 T2 32 Z" fill="url(#ck2)" opacity=".7"/></svg>',
+trophy:'<svg viewBox="0 0 48 48"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#e0a100"/></linearGradient></defs><path d="M14 6h20v8c0 7-4 12-10 13-6-1-10-6-10-13z" fill="url(#tg)"/><path d="M14 9H7c0 7 3 11 8 11M34 9h7c0 7-3 11-8 11" fill="none" stroke="#e0a100" stroke-width="3"/><rect x="21" y="27" width="6" height="7" fill="#e0a100"/><rect x="14" y="34" width="20" height="6" rx="2" fill="url(#tg)"/></svg>',
+trophyP:'<svg viewBox="0 0 48 48"><defs><linearGradient id="tp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a4ff"/><stop offset="1" stop-color="#7b4dff"/></linearGradient></defs><path d="M14 6h20v8c0 7-4 12-10 13-6-1-10-6-10-13z" fill="url(#tp)"/><path d="M14 9H7c0 7 3 11 8 11M34 9h7c0 7-3 11-8 11" fill="none" stroke="#9b6bff" stroke-width="3"/><rect x="21" y="27" width="6" height="7" fill="#9b6bff"/><rect x="14" y="34" width="20" height="6" rx="2" fill="url(#tp)"/></svg>',
+trees:'<svg viewBox="0 0 120 90"><path d="M0 90 Q30 70 60 78 T120 72 V90Z" fill="#eef1fb"/>'+[[22,40,1],[44,28,1.3],[70,48,.8]].map(([x,y,s])=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 L-12 22 H-5 L-15 40 H15 L5 22 H12Z" fill="#1d3b48"/><path d="M0 0 L-6 11 L0 9 L6 11Z M-9 26 L-4 24 L0 27 L5 24 L10 27 L6 22 H-6Z" fill="#eef4ff"/><rect x="-2" y="40" width="4" height="6" fill="#3a2a20"/></g>`).join('')+'</svg>',
+ground:'<svg viewBox="0 0 1400 120" preserveAspectRatio="none"><path d="M0 70 Q180 30 380 60 T780 50 T1180 64 T1400 48 V120 H0Z" fill="#dfe4f5"/><path d="M0 92 Q240 60 520 86 T1000 80 T1400 84 V120 H0Z" fill="#f4f6fd"/></svg>',
+scene:'<svg viewBox="0 0 420 240" preserveAspectRatio="xMidYMax slice"><defs><radialGradient id="glw" cx=".55" cy=".55" r=".6"><stop offset="0" stop-color="#7b4dff" stop-opacity=".45"/><stop offset="1" stop-color="#7b4dff" stop-opacity="0"/></radialGradient><pattern id="ck3" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#fff"/><rect width="6" height="6" fill="#111"/><rect x="6" y="6" width="6" height="6" fill="#111"/></pattern></defs><rect width="420" height="240" fill="url(#glw)"/>'+
+ [[60,120,.9],[95,100,1.2],[140,128,.8],[300,96,1.25],[345,118,.95],[385,104,1.1]].map(([x,y,s])=>`<g transform="translate(${x} ${y}) scale(${s})" opacity=".9"><path d="M0 0 L-14 26 H-6 L-18 48 H18 L6 26 H14Z" fill="#26335a"/><path d="M0 0 L-7 13 L0 10 L7 13Z M-11 31 L-5 28 L0 32 L6 28 L12 31 L7 26 H-7Z" fill="#e9eefc"/></g>`).join('')+
+ '<path d="M372 40 L362 170" stroke="#2a2340" stroke-width="5"/><path d="M372 42 Q392 34 406 44 T418 46 L412 82 Q398 74 386 80 T366 78 Z" fill="url(#ck3)"/><path d="M0 200 Q90 160 200 182 T420 170 V240 H0Z" fill="#e7eafb"/><path d="M0 222 Q120 200 240 214 T420 208 V240 H0Z" fill="#f7f8fe"/></svg>'};
+const TI=['<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2" fill="#e5484d"/><rect x="2" y="7" width="20" height="4" rx="1" fill="#ff6b6f"/><rect x="10.5" y="7" width="3" height="14" fill="#ffd166"/><path d="M12 7c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1z" fill="#ffd166"/></svg>',
+'<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="#a46bff" stroke-width="2.4"/><circle cx="6.5" cy="18" r="3" fill="#a46bff"/><circle cx="17.5" cy="16" r="3" fill="#a46bff"/></svg>',
+'<svg viewBox="0 0 24 24"><path d="M12 2 L5 12 H8.5 L4 19 H20 L15.5 12 H19Z" fill="#2fbf71"/><rect x="10.8" y="19" width="2.4" height="3" fill="#7a4a28"/><circle cx="12" cy="2.5" r="1.6" fill="#ffd166"/></svg>',
+'<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 16.8 6.1 20l1.4-6.6-5-4.5 6.6-.7z" fill="#ffd166"/></svg>',
+'<svg viewBox="0 0 24 24"><path d="M12 3c-4 0-6 3-6 7v5l-2 3h16l-2-3v-5c0-4-2-7-6-7z" fill="#ffc53d"/><circle cx="12" cy="20" r="2" fill="#e0a100"/></svg>'];
+
+export { veh, koalaSvg, IC, TI };

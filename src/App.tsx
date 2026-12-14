@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import { useStore } from './store';
+import Countdown from './components/Countdown';
+import Race from './components/Race';
+import Admin from './components/Admin';
+import Effects from './components/Effects';
+
+type Page = 'countdown' | 'race' | 'admin';
+const PAGES: Page[] = ['countdown', 'race', 'admin'];
+const fromHash = (): Page => {
+  const h = location.hash.slice(1) as Page;
+  return PAGES.includes(h) ? h : 'countdown';
+};
+
+function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  } catch { /* not allowed here */ }
+}
+
+export default function App() {
+  const state = useStore();
+  const [page, setPage] = useState<Page>(fromHash);
+
+  useEffect(() => {
+    const onHash = () => setPage(fromHash());
+    // Display screens have no menu: 1 = countdown, 2 = race, 3 = control room, F = full screen.
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as Element)?.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const p = ({ '1': 'countdown', '2': 'race', '3': 'admin' } as Record<string, Page>)[e.key];
+      if (p) location.hash = p;
+      else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+    };
+    addEventListener('hashchange', onHash);
+    addEventListener('keydown', onKey);
+    return () => { removeEventListener('hashchange', onHash); removeEventListener('keydown', onKey); };
+  }, []);
+
+  useEffect(() => { document.title = page === 'admin' ? 'Control room · Christmas celebration' : 'Christmas celebration'; }, [page]);
+
+  return (
+    <>
+      {page === 'admin' && (
+        <nav aria-label="Screens">
+          <a href="#countdown">Countdown</a>
+          <a href="#race">Race</a>
+          <a href="#admin" className="on">Control room</a>
+          <button type="button" onClick={toggleFullscreen}>Full screen</button>
+        </nav>
+      )}
+      {page === 'countdown' && <Countdown state={state} />}
+      {page === 'race' && <Race state={state} />}
+      {page === 'admin' && <Admin state={state} />}
+      <Effects snow={page === 'race'} />
+    </>
+  );
+}

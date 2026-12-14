@@ -1,0 +1,58 @@
+{
+  "title": "Office Christmas Celebration",
+  "event": "2026-12-17T10:00",
+  "teams": [
+    {
+      "id": "ta",
+      "name": "Reindeer Rockets",
+      "color": "#ff3b5c"
+    },
+    {
+      "id": "tc",
+      "name": "Snow Ninjas",
+      "color": "#7fe9ff"
+    },
+    {
+      "id": "tmxheupywrhbv",
+      "name": "test 1",
+      "color": "#3dffab"
+    },
+    {
+      "id": "tmxhev0j8gq9s",
+      "name": "tesr 2",
+      "color": "#e2bc65"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "k1",
+      "name": "Christmas quiz"
+    },
+    {
+      "id": "k2",
+      "name": "Carol karaoke"
+    },
+    {
+      "id": "k3",
+      "name": "Tree decorating"
+    }
+  ],
+  "scores": {
+    "ta": {
+      "k1": 0,
+      "k2": 65,
+      "k3": 0
+    },
+    "tc": {
+      "k1": 0,
+      "k2": 55,
+      "k3": 0
+    },
+    "tmxheupywrhbv": {
+      "k2": 60
+    },
+    "tmxhev0j8gq9s": {
+      "k2": 50
+    }
+  }
+}
