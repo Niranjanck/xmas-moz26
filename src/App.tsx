@@ -3,7 +3,9 @@ import { useStore } from './store';
 import Countdown from './components/Countdown';
 import Race from './components/Race';
 import Admin from './components/Admin';
+import AdminGate from './components/AdminGate';
 import Effects from './components/Effects';
+import { isAdminUnlocked, setAdminUnlocked } from './auth';
 
 type Page = 'countdown' | 'race' | 'admin';
 const PAGES: Page[] = ['countdown', 'race', 'admin'];
@@ -22,6 +24,7 @@ function toggleFullscreen() {
 export default function App() {
   const state = useStore();
   const [page, setPage] = useState<Page>(fromHash);
+  const [unlocked, setUnlocked] = useState(isAdminUnlocked);
 
   useEffect(() => {
     const onHash = () => setPage(fromHash());
@@ -41,17 +44,17 @@ export default function App() {
 
   return (
     <>
-      {page === 'admin' && (
+      {page === 'admin' && unlocked && (
         <nav aria-label="Screens">
           <a href="#countdown">Countdown</a>
           <a href="#race">Race</a>
           <a href="#admin" className="on">Control room</a>
-          <button type="button" onClick={toggleFullscreen}>Full screen</button>
+          <button type="button" onClick={toggleFullscreen}>Present</button>
         </nav>
       )}
       {page === 'countdown' && <Countdown state={state} />}
       {page === 'race' && <Race state={state} />}
-      {page === 'admin' && <Admin state={state} />}
+      {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate onUnlock={() => { setAdminUnlocked(); setUnlocked(true); }} />)}
       <Effects snow={page === 'race'} />
     </>
   );
