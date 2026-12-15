@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Ported as-is from the original single-page version: procedural three.js scene code.
+import { playStampWhoosh, playStampThud, playCannonBoom } from '../sfx';
 let getTarget: () => Date | null = () => null;
 export function setCountdownTarget(fn: () => Date | null) { getTarget = fn; }
 /*WORLD-START*/
@@ -355,7 +356,7 @@ const santa=new T.Group();scene.add(santa);
  sleighCancel=()=>{rideBusy=false};
  sleighParked=()=>rideMode==='hover';
  sleighRelease=()=>{if(rideMode!=='hover')return;rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||.48;rideU=0;rideMode='away';rideBusy=false};
- sleighReveal=(name,score)=>{lastName=String(name||'');lastScore=+score||0;paintBanner(lastName,lastScore);rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||1.15;
+ sleighReveal=(name,score,realName,realScore)=>{lastName=String(name||'');lastScore=+score||0;paintBanner(lastName,lastScore,realName,realScore);rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||1.15;
   rideHead.copy(flyHead);rideHead.y=0;if(rideHead.lengthSq()<1e-4)rideHead.set(1,0,0);else rideHead.normalize();
   const lead=16,lx=rideFrom.x+rideHead.x*lead,lz=rideFrom.z+rideHead.z*lead,TAU=Math.PI*2;
   rideAng0=Math.atan2(lx,lz);rideR0=Math.hypot(lx,lz);rideY0=rideFrom.y;
@@ -419,14 +420,86 @@ const santa=new T.Group();scene.add(santa);
  const basePos=Float32Array.from(clothGeo.attributes.position.array),basePosB=Float32Array.from(clothGeoB.attributes.position.array);
  const toCam=new T.Vector3();
  function rr(x,l,t,w,h,r){x.beginPath();x.moveTo(l+r,t);x.arcTo(l+w,t,l+w,t+h,r);x.arcTo(l+w,t+h,l,t+h,r);x.arcTo(l,t+h,l,t,r);x.arcTo(l,t,l+w,t,r);x.closePath()}
- paintBanner=(name,score)=>{if(!bx)return;bx.clearRect(0,0,1400,420);bx.fillStyle='#6a1218';rr(bx,16,16,1368,388,36);bx.fill();
+
+ function paintBase(){bx.clearRect(0,0,1400,420);bx.fillStyle='#6a1218';rr(bx,16,16,1368,388,36);bx.fill();
   bx.lineWidth=12;bx.strokeStyle='#8a6840';rr(bx,36,36,1328,348,28);bx.stroke();bx.lineWidth=3;bx.strokeStyle='#a48458';rr(bx,52,52,1296,316,20);bx.stroke();
-  bx.fillStyle='#1c0609';rr(bx,78,140,1244,148,16);bx.fill();
-  bx.textAlign='center';bx.textBaseline='middle';bx.fillStyle='#b39a72';bx.font='700 46px Outfit, sans-serif';bx.fillText('TOTAL LEADER',700,96);
-  bx.fillStyle='#c4b08a';let size=108;const label=name||'';do{bx.font=`800 ${size}px Poppins, "Arial Black", sans-serif`;size-=2}while(size>34&&bx.measureText(label).width>1180);
-  bx.fillText(label,700,214);bx.fillStyle='#b39a72';bx.font='700 42px Outfit, sans-serif';bx.fillText(Number(score||0).toLocaleString('en-US'),700,318);btex.needsUpdate=true};
- try{document.fonts&&document.fonts.ready.then(()=>{if(lastName)paintBanner(lastName,lastScore)})}catch(e){}
- upd.push((t,dt)=>{const goal=rideMode==='hover'?1:rideMode==='arc'?Math.max(0,(rideS-.7)/.3):0;
+  bx.fillStyle='#1c0609';rr(bx,78,140,1244,148,16);bx.fill()}
+ function paintName(label,name,score,nameColor,labelColor,strokeColor){bx.textAlign='center';bx.textBaseline='middle';
+  bx.font='700 46px Outfit, sans-serif';if(strokeColor){bx.lineJoin='round';bx.strokeStyle=strokeColor;bx.lineWidth=6;bx.strokeText(label,700,96)}
+  bx.fillStyle=labelColor;bx.fillText(label,700,96);
+  let size=108;const t=name||'';do{bx.font=`800 ${size}px Poppins, "Arial Black", sans-serif`;size-=2}while(size>34&&bx.measureText(t).width>1180);
+  if(strokeColor){bx.lineJoin='round';bx.strokeStyle=strokeColor;bx.lineWidth=9;bx.strokeText(t,700,214)}
+  bx.fillStyle=nameColor;bx.fillText(t,700,214);
+  bx.font='700 42px Outfit, sans-serif';const sc=Number(score||0).toLocaleString('en-US');
+  if(strokeColor){bx.lineJoin='round';bx.strokeStyle=strokeColor;bx.lineWidth=6;bx.strokeText(sc,700,318)}
+  bx.fillStyle=labelColor;bx.fillText(sc,700,318)}
+ function paintFake(){paintBase();paintName('TOP SCORER',fakeD&&fakeD.name,fakeD&&fakeD.score,'#c4b08a','#b39a72')}
+ function paintReal(){paintBase();bx.save();bx.fillStyle='#0d2614';rr(bx,78,140,1244,148,16);bx.fill();
+  bx.lineWidth=4;bx.strokeStyle='#e0b040';rr(bx,78,140,1244,148,16);bx.stroke();bx.restore();
+  paintName('ACTUAL WINNER',realD&&realD.name,realD&&realD.score,'#d9c89a','#7fae76','#06130a');
+  bx.beginPath();bx.arc(1288,96,30,0,Math.PI*2);bx.fillStyle='#e0b040';bx.fill();bx.fillStyle='#3a2406';bx.font='800 30px Poppins, sans-serif';bx.textAlign='center';bx.textBaseline='middle';bx.fillText('✓',1288,99)}
+ // "DISQUALIFIED" rubber stamp: swoops in huge from the audience side, then slams down to size on the name
+ const STAMP_LAND=.72;
+ function stampScale(u){if(u<STAMP_LAND){const f=u/STAMP_LAND;return 1+(STAMP_BIG-1)*Math.pow(1-f,2.2)}
+  const f=(u-STAMP_LAND)/(1-STAMP_LAND);return 1-.16*Math.sin(f*Math.PI)}
+ const STAMP_BIG=6.5;
+ function stampShape(scale){bx.save();
+  bx.translate(700,266);bx.rotate(-.12);bx.scale(Math.max(.01,scale),Math.max(.01,scale));
+  bx.strokeStyle='#c21c1c';bx.lineWidth=10;bx.strokeRect(-330,-70,660,140);
+  bx.fillStyle='rgba(194,28,28,.16)';bx.fillRect(-330,-70,660,140);
+  bx.fillStyle='#c21c1c';bx.textAlign='center';bx.textBaseline='middle';bx.font='900 60px Impact, "Arial Black", sans-serif';bx.fillText('DISQUALIFIED',0,6);
+  bx.restore()}
+ // coal cannonball that smashes in and gets polished off to reveal the real winner underneath
+ let coalBlobs=null;
+ function makeCoal(){coalBlobs=[];for(let i=0;i<10;i++)coalBlobs.push({dx:rnd(-460,460),dy:rnd(-120,120),r:rnd(60,140)})}
+ function drawCoalBall(sx,sy){bx.save();
+  for(let k=1;k<=4;k++){const bk=46-k*4;bx.globalAlpha=.16*(1-k/5);bx.fillStyle='#120e0c';bx.beginPath();bx.arc(sx+k*22,sy,bk,0,Math.PI*2);bx.fill()}
+  bx.globalAlpha=1;const g=bx.createRadialGradient(sx-16,sy-16,4,sx,sy,52);
+  g.addColorStop(0,'#5c5248');g.addColorStop(.5,'#221b16');g.addColorStop(1,'#090706');
+  bx.fillStyle=g;bx.beginPath();bx.arc(sx,sy,52,0,Math.PI*2);bx.fill();
+  for(let k=0;k<3;k++){bx.globalAlpha=.6-k*.15;bx.fillStyle='#ff8a3c';bx.beginPath();bx.arc(sx+60+k*34,sy+rnd(-10,10),4-k,0,Math.PI*2);bx.fill()}
+  bx.restore()}
+ function drawSoot(alpha){if(!coalBlobs||alpha<=0)return;bx.save();bx.globalAlpha=alpha;
+  for(const b of coalBlobs){const g=bx.createRadialGradient(700+b.dx,210+b.dy,0,700+b.dx,210+b.dy,b.r);
+   g.addColorStop(0,'rgba(18,14,12,.97)');g.addColorStop(1,'rgba(18,14,12,0)');bx.fillStyle=g;
+   bx.beginPath();bx.arc(700+b.dx,210+b.dy,b.r,0,Math.PI*2);bx.fill()}
+  bx.globalAlpha=alpha*.9;for(const b of coalBlobs){bx.fillStyle='#ff7a2c';bx.beginPath();bx.arc(700+b.dx+rnd(-20,20),210+b.dy+rnd(-20,20),rnd(2,4),0,Math.PI*2);bx.fill()}
+  bx.restore()}
+
+ let phase='idle',phaseT=0,fakeD=null,realD=null,stampImpacted=false,stampFlash=0;
+ const HOLD_FAKE=2.2,STAMP_IN=.62,STAMP_HOLD=1.0,COAL_FLY=.3,COAL_HOLD=.2,WIPE=.6;
+
+ function redraw(){if(!bx)return;
+  if(phase==='stamp'){paintFake();stampShape(stampScale(Math.min(1,phaseT/STAMP_IN)));
+   if(stampFlash>0){bx.save();bx.fillStyle=`rgba(255,255,255,${stampFlash*.55})`;bx.fillRect(0,0,1400,420);bx.restore()}}
+  else if(phase==='stampHold'){paintFake();stampShape(1)}
+  else if(phase==='coalFly'){paintFake();stampShape(1);
+   const p=Math.min(1,phaseT/COAL_FLY),sx=1440-(1440-700)*p,sy=210-Math.sin(p*Math.PI)*30;drawCoalBall(sx,sy)}
+  else if(phase==='coalHold'){paintFake();stampShape(1);drawSoot(1)}
+  else if(phase==='wipe'){paintReal();const w=Math.min(1,phaseT/WIPE),revealed=1400*w,band=90;
+   bx.save();bx.beginPath();bx.rect(revealed,0,1400-revealed,420);bx.clip();paintFake();stampShape(1);drawSoot(Math.max(0,1-w*1.3));bx.restore();
+   if(revealed>0){const g=bx.createLinearGradient(revealed-band,0,revealed,0);g.addColorStop(0,'rgba(255,224,150,0)');g.addColorStop(1,'rgba(255,224,150,.6)');bx.fillStyle=g;bx.fillRect(Math.max(0,revealed-band),0,band,420)}}
+  else if(phase==='real'){paintReal()}
+  else{paintFake()}
+  btex.needsUpdate=true}
+
+ paintBanner=(name,score,realName,realScore)=>{fakeD={name,score};
+  const rn=String(realName||'').trim();
+  realD=rn&&rn.toLowerCase()!==String(name||'').trim().toLowerCase()?{name:rn,score:+realScore||0}:null;
+  phase=realD?'holdFake':'idle';phaseT=0;redraw()};
+ try{document.fonts&&document.fonts.ready.then(()=>redraw())}catch(e){}
+ upd.push((t,dt)=>{
+  if(stampFlash>0)stampFlash=Math.max(0,stampFlash-dt*5);
+  if(phase!=='idle'&&phase!=='real'&&rideMode==='hover'){phaseT+=dt;
+   if(phase==='stamp'&&!stampImpacted&&phaseT>=STAMP_IN*STAMP_LAND){stampImpacted=true;stampFlash=1;playStampThud()}
+   if(phase==='holdFake'&&phaseT>=HOLD_FAKE){phase='stamp';phaseT=0;stampImpacted=false;playStampWhoosh()}
+   else if(phase==='stamp'&&phaseT>=STAMP_IN){phase='stampHold';phaseT=0}
+   else if(phase==='stampHold'&&phaseT>=STAMP_HOLD){phase='coalFly';phaseT=0;makeCoal()}
+   else if(phase==='coalFly'&&phaseT>=COAL_FLY){phase='coalHold';phaseT=0;playCannonBoom()}
+   else if(phase==='coalHold'&&phaseT>=COAL_HOLD){phase='wipe';phaseT=0}
+   else if(phase==='wipe'&&phaseT>=WIPE){phase='real';phaseT=0}
+   redraw()}
+  const goal=rideMode==='hover'?1:rideMode==='arc'?Math.max(0,(rideS-.7)/.3):0;
   bannerOpen+=(goal-bannerOpen)*Math.min(1,dt*3.2);banner.visible=bannerOpen>.03;
   santa.updateWorldMatrix(true,false);toCam.copy(camera.position);santa.worldToLocal(toCam);
   const open=Math.max(.02,bannerOpen),faceB=toCam.x>0;cloth.visible=!faceB;clothB.visible=faceB;

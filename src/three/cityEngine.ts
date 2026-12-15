@@ -6,7 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { makeWorld } from './world';
-import { fetchTotalLeader } from '../gameLeader';
+import { fetchSleighWinners } from '../gameLeader';
 
 export interface CityEngine {
   start(): void;
@@ -75,8 +75,8 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
     fetching = true;
     canvas.classList.add('sleigh-hot');
     W.sleighNotice();
-    fetchTotalLeader().then((leader) => {
-      if (leader) W.sleighReveal(leader.name, leader.score);
+    fetchSleighWinners().then(({ fake, real }) => {
+      if (fake) W.sleighReveal(fake.name, fake.score, real?.name, real?.score);
       else W.sleighCancel();
     }).catch(() => W.sleighCancel()).finally(() => { fetching = false; });
   };

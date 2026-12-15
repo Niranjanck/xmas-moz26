@@ -47,6 +47,20 @@ The Control room has a menu at the top. **Reset data** at the bottom puts back t
 - Everyone on 0 points: everyone sits in an **F1 car** at the start line.
 - 0 points while other teams have points: a **sleeping koala** with "Zzz". If it is the only team on 0, it sleeps under a blanket in its team colour.
 
+## Sleigh-ride winner banner
+
+On the Countdown screen, clicking the passing sleigh fetches the public leaderboard from the separate "Secret Santa sleigh-ride" game and shows its #1 on a towed banner.
+
+If some entries on that leaderboard are disqualified for malpractice, list their names in a `.env` file at the project root:
+
+```
+VITE_MALPRACTICED_NAMES=Jane Doe,John Smith
+```
+
+(Names must match the leaderboard exactly; commas separate multiple names. Requires a dev-server restart or rebuild to take effect.)
+
+When set, clicking the sleigh plays a short reveal: the disqualified #1 is shown first and gets stamped "DISQUALIFIED", then a snowball splat wipes it away to reveal the first legitimate (non-listed) name underneath as "ACTUAL WINNER". With the list empty, the sleigh just shows the real #1 directly, no stamp or splat.
+
 ## Put it online
 
 ```bash
