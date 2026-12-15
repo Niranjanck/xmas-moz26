@@ -13,7 +13,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system
 button,input,select{font:inherit;color:inherit}
 .page{display:none;min-height:100vh}.page.on{display:block}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:60}
-#cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid var(--ice);border-radius:50%;pointer-events:none;z-index:61;box-shadow:0 0 14px var(--ice),inset 0 0 10px rgba(127,233,255,.5);transition:width .2s,height .2s,margin .2s,border-color .2s;display:none}
+#fx.behind{z-index:-1}
+#cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid var(--ice);border-radius:50%;pointer-events:none;z-index:61;box-shadow:0 0 14px var(--ice),inset 0 0 10px rgba(127,233,255,.5);transition:width .2s,height .2s,margin .2s,border-color .2s,opacity .4s ease;display:none}
+body.idle-chrome #cur,body.idle-chrome .pill-link{opacity:0;pointer-events:none}
 #cur::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}
 #cur.big{width:54px;height:54px;margin:-27px 0 0 -27px;border-color:var(--gold)}
 nav{position:fixed;top:14px;right:14px;z-index:50;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding:6px;border-radius:999px;background:rgba(7,11,30,.6);backdrop-filter:blur(10px);border:1px solid var(--line)}
@@ -46,7 +48,7 @@ nav a:focus-visible,nav button:focus-visible,.btn:focus-visible,input:focus-visi
   border:1.5px solid rgba(215,247,255,.75);
   box-shadow:0 2px 14px rgba(5,10,30,.45),inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 10px rgba(170,225,255,.3);
   color:#fff;font:600 13px/1 Orbitron,sans-serif;text-transform:uppercase;letter-spacing:.08em;text-decoration:none;
-  text-shadow:0 1px 3px rgba(0,0,0,.65);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+  text-shadow:0 1px 3px rgba(0,0,0,.65);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease,opacity .4s ease}
 .pill-link .sheen{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
 .pill-link .sheen::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.4) 50%,transparent 70%);transform:translateX(-100%);animation:sheen 3.4s infinite}
 .pill-link:hover{transform:translateY(-2px);border-color:rgba(120,220,255,.95);box-shadow:0 0 18px rgba(120,220,255,.6),inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 10px rgba(170,225,255,.35)}
@@ -210,7 +212,7 @@ input[type=color]{padding:4px;width:56px;flex:none}
 @media(max-width:600px){.track{height:94px}.rider{width:170px;height:85px}}
 /* race page, design pass */
 body.r-race nav a.on{background:linear-gradient(135deg,#6a3dff,#a46bff);box-shadow:0 0 20px rgba(140,90,255,.6)}
-#race{position:relative;background:radial-gradient(900px 500px at 85% 8%,rgba(123,77,255,.35),transparent 60%),radial-gradient(800px 600px at 10% 0%,rgba(40,60,160,.45),transparent 60%),linear-gradient(180deg,#0d1030,#120c3a 60%,#1a1150);padding:70px max(3vw,14px) 0;overflow:hidden;font-family:Poppins,Outfit,sans-serif}
+#race{position:relative;z-index:0;background:radial-gradient(900px 500px at 85% 8%,rgba(123,77,255,.35),transparent 60%),radial-gradient(800px 600px at 10% 0%,rgba(40,60,160,.45),transparent 60%),linear-gradient(180deg,#0d1030,#120c3a 60%,#1a1150);padding:70px max(3vw,14px) 0;overflow:hidden;font-family:Poppins,Outfit,sans-serif}
 .r-wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto}
 .r-top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);align-items:end;gap:10px;min-height:250px}
 .r-title{position:relative;padding:40px 0 10px}.r-flag{position:absolute;left:-6px;top:-4px;width:78px;height:78px;transform:rotate(-8deg)}.r-flag svg,.r-mini svg,.b-flag svg,[data-ic] svg{width:100%;height:100%;display:block}
@@ -221,7 +223,7 @@ body.r-race nav a.on{background:linear-gradient(135deg,#6a3dff,#a46bff);box-shad
 #race .legend span.on{background:linear-gradient(180deg,#1f1a5a,#151245);border-color:#8a5cff;color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(123,77,255,.35),inset 0 -3px 0 #8a5cff}
 .r-hero{position:relative;height:250px}.r-scene{position:absolute;inset:-10px -20px 0;-webkit-mask-image:radial-gradient(ellipse 50% 62% at 55% 58%,#000 58%,transparent 100%);mask-image:radial-gradient(ellipse 50% 62% at 55% 58%,#000 58%,transparent 100%)}.r-hero canvas.veh{position:absolute;left:6%;right:2%;top:8%;bottom:4%;width:92%;height:88%}
 .panel{position:relative;margin-top:18px;padding:22px clamp(12px,2vw,26px) 30px;border-radius:26px;background:linear-gradient(180deg,rgba(40,36,110,.55),rgba(22,20,70,.7));border:1px solid rgba(150,130,255,.35);box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08),0 0 40px rgba(123,77,255,.18)}
-.pt{position:absolute;bottom:-6px;width:150px;height:110px;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 70%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 70%,transparent)}.pt-l{left:-10px}.pt-r{right:-10px;transform:scaleX(-1)}
+.pt{position:fixed;bottom:0;width:150px;height:110px;pointer-events:none;z-index:1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 70%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 70%,transparent)}.pt-l{left:0}.pt-r{right:0;transform:scaleX(-1)}
 #race .circuit{background:none;box-shadow:none;padding:0;border-radius:0}
 #race .lane{grid-template-columns:minmax(200px,320px) minmax(0,1fr);gap:22px;margin:0 0 6px}
 #race .who{position:relative;min-height:84px;padding:12px 18px;border-radius:18px;background:linear-gradient(180deg,#1a1d4a,#101236);border:1px solid rgba(140,150,255,.18);box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05);gap:14px}
@@ -265,3 +267,18 @@ body.r-show nav{display:none!important}
 #countdown::before,#countdown::after{display:none}
 body.gl3d .cd-ui{padding-bottom:16px}
 .r-wrap{max-width:none}
+
+/* race: team colours, finish line, ties, gaps, best-score (normal scrolling page, not squeezed to one screen) */
+.r-event{display:block;margin:4px 0 0 22px;color:#cfd5f2;font-size:15px;font-weight:600}
+#race .gap{font:700 14px Poppins,sans-serif;color:#9aa3d9;margin-left:2px;white-space:nowrap}
+#race .who.lead .gap{color:#ffe9b0}
+#race .track{box-shadow:0 8px 20px rgba(0,0,0,.35),inset 3px 0 0 var(--tc,transparent)}
+#race td.best{background:rgba(255,197,61,.16);font-weight:700;color:#ffe9b0}
+.best-ic{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+
+/* finish line: reuse the dormant .finish checker pattern at the right edge of each lane */
+.track .finish{z-index:1}
+
+/* a brief highlight when a team overtakes another; skipped under prefers-reduced-motion globally above */
+.lane.overtake .who{animation:overtake .7s ease-out}
+@keyframes overtake{0%{box-shadow:0 0 0 3px #fff,0 0 34px rgba(255,255,255,.7)}100%{box-shadow:none}}

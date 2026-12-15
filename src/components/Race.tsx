@@ -19,8 +19,10 @@ export default function Race({ state }: { state: State }) {
   const r = useMemo(() => ranked(state), [state]);
   const K = useMemo(() => kinds(r), [r]);
   const RK = useMemo(() => ranks(r), [r]);
+  const rankCounts = RK.reduce<Record<number, number>>((m, n) => { m[n] = (m[n] || 0) + 1; return m; }, {});
   const max = Math.max(1, ...r.map((t) => t.tot));
   const anyScore = r.some((t) => t.tot > 0);
+  const leaderTot = r[0]?.tot ?? 0;
 
   // When a team's score or vehicle changes, its vehicle drives (wheels turning) to the new spot.
   const startedAt = useRef(new Map<string, { sig: string; at: number }>());
@@ -29,6 +31,44 @@ export default function Race({ state }: { state: State }) {
     const sig = `${t.tot}|${K[i]}`, prev = startedAt.current.get(t.id);
     if (!prev || prev.sig !== sig) startedAt.current.set(t.id, { sig, at: now });
   });
+
+  // Rank reordering: slide a lane from its old row to its new one (FLIP), and briefly
+  // highlight a team that just moved up past another. Skipped under prefers-reduced-motion.
+  const laneRefs = useRef(new Map<string, HTMLDivElement>());
+  const lastTop = useRef(new Map<string, number>());
+  const lastIndex = useRef(new Map<string, number>());
+  const [overtaken, setOvertaken] = useState<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const overtook: string[] = [];
+    r.forEach((t, i) => {
+      const prevIdx = lastIndex.current.get(t.id);
+      if (prevIdx != null && i < prevIdx) overtook.push(t.id);
+      lastIndex.current.set(t.id, i);
+      const el = laneRefs.current.get(t.id);
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      const prevTop = lastTop.current.get(t.id);
+      if (prevTop != null && !reduced && Math.abs(prevTop - top) > 1) {
+        el.style.transition = 'none';
+        el.style.transform = `translateY(${prevTop - top}px)`;
+        requestAnimationFrame(() => {
+          el.style.transition = 'transform .6s cubic-bezier(.25,.8,.25,1)';
+          el.style.transform = '';
+        });
+      }
+      lastTop.current.set(t.id, top);
+    });
+    if (overtook.length) {
+      setOvertaken((prev) => new Set([...prev, ...overtook]));
+      const id = setTimeout(() => setOvertaken((prev) => {
+        const next = new Set(prev);
+        overtook.forEach((x) => next.delete(x));
+        return next;
+      }), 700);
+      return () => clearTimeout(id);
+    }
+  }, [r]);
 
   useEffect(() => {
     try {
@@ -71,6 +111,7 @@ export default function Race({ state }: { state: State }) {
           <div className="r-title">
             <Svg className="r-flag" html={IC.flag} />
             <h2>Christmas <em>Grand Prix</em></h2>
+            {state.title && <span className="r-event">{state.title}</span>}
           </div>
           <div className="r-hero" aria-hidden="true">
             <Svg className="r-scene" html={IC.scene} />
@@ -90,19 +131,30 @@ export default function Race({ state }: { state: State }) {
               const cls = !zero && RK[i] === 1 && anyScore ? 'lead' : !zero && RK[i] === 2 ? 'second' : '';
               const trail = k === 'f1' || k === 'bike' || k === 'cycle';
               const end = (startedAt.current.get(t.id)?.at ?? now) + DURATION[k] * 1000 + 300;
+              const tie = rankCounts[RK[i]] > 1;
+              const gap = anyScore && RK[i] !== 1 ? t.tot - leaderTot : 0;
               return (
-                <div className="lane" key={t.id} data-r={RK[i]} data-z={zero ? '1' : undefined}>
+                <div
+                  className={`lane${overtaken.has(t.id) ? ' overtake' : ''}`}
+                  key={t.id}
+                  data-r={RK[i]}
+                  data-z={zero ? '1' : undefined}
+                  ref={(el) => { if (el) laneRefs.current.set(t.id, el); else laneRefs.current.delete(t.id); }}
+                >
                   <div className={`who ${cls}`}>
                     {cls === 'lead' && <Svg className="cup" html={IC.trophy} />}
-                    <span className="rk">{zero ? '–' : RK[i]}</span>
+                    <span className="dot" style={{ color: t.color, background: t.color }} />
+                    <span className="rk">{zero ? '–' : tie ? `T${RK[i]}` : RK[i]}</span>
                     <span className="tn">{t.name}</span>
                     <span className="tt">{t.tot}</span>
+                    {gap !== 0 && <span className="gap">{`−${Math.abs(gap)}`}</span>}
                   </div>
-                  <div className="track">
+                  <div className="track" style={{ ['--tc' as string]: t.color }}>
                     {k === 'snail' && <span className="slime" />}
+                    <span className="finish" aria-hidden="true" />
                     <div className="mover" style={{ ['--d' as string]: `${DURATION[k]}s` }} data-p={(t.tot / max).toFixed(4)}>
                       <div className={`rider k-${k}`}>
-                        {trail && <span className="trail" style={{ ['--tc' as string]: t.color }} />}
+                        {trail && <span className="trail" />}
                         {gl === false
                           ? <span dangerouslySetInnerHTML={{ __html: veh(k, t.color, RK[i]) }} />
                           : <canvas className="veh" role="img" aria-label={KIND_LABEL[k]} data-k={k} data-c={t.color} data-n={RK[i]} data-end={end} />}
@@ -140,7 +192,18 @@ export default function Race({ state }: { state: State }) {
                   <tr key={t.id}>
                     <td data-l="Rank"><span className={`md m${Math.min(RK[i], 4)}`}>{RK[i]}</span></td>
                     <td data-l="Team"><span className="dot" style={{ color: t.color, background: t.color }} />{t.name}</td>
-                    {state.tasks.map((k) => <td key={k.id} data-l={k.name}>{+(state.scores[t.id]?.[k.id] ?? 0) || 0}</td>)}
+                    {state.tasks.map((k) => {
+                      const v = +(state.scores[t.id]?.[k.id] ?? 0) || 0;
+                      const colScores = r.map((x) => +(state.scores[x.id]?.[k.id] ?? 0) || 0);
+                      const colMax = Math.max(...colScores);
+                      const hasAny = colMax > 0;
+                      const best = hasAny && v === colMax;
+                      return (
+                        <td key={k.id} data-l={k.name} className={best ? 'best' : ''}>
+                          {hasAny ? (best ? <><Svg className="ti best-ic" html={IC.trophy} />{v}</> : v) : '–'}
+                        </td>
+                      );
+                    })}
                     <td className="tc" data-l="Total"><span className={`tp${RK[i] === 1 && t.tot > 0 ? ' g' : RK[i] === 2 && t.tot > 0 ? ' s' : ''}`}>{t.tot}</span></td>
                   </tr>
                 ))}

@@ -5,16 +5,20 @@ let burstFn: (x: number, y: number) => void = () => {};
 /** Throw a puff of snowflakes at a screen point (used by the Control room's "Add points"). */
 export const burst = (x: number, y: number) => burstFn(x, y);
 
+const IDLE_MS = 3000;
+
 /** Glowing cursor ring with a snowflake trail, click bursts, and light snowfall on the race screen. */
-export default function Effects({ snow }: { snow: boolean }) {
+export default function Effects({ snow, idleFade, behind }: { snow: boolean; idleFade?: boolean; behind?: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const cur = useRef<HTMLDivElement>(null);
   const snowRef = useRef(snow);
   snowRef.current = snow;
+  const idleFadeRef = useRef(idleFade);
+  idleFadeRef.current = idleFade;
 
   useEffect(() => {
     const c = cv.current!, x = c.getContext('2d')!, ring = cur.current!;
-    let P: P[] = [], mx = -99, my = -99, cx = -99, cy = -99, lx = 0, ly = 0, raf = 0;
+    let P: P[] = [], mx = -99, my = -99, cx = -99, cy = -99, lx = 0, ly = 0, raf = 0, idleTimer = 0;
     const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
     if (fine) { document.body.classList.add('fx'); ring.style.display = 'block'; }
     const size = () => {
@@ -28,12 +32,22 @@ export default function Effects({ snow }: { snow: boolean }) {
       for (let i = 0; i < 22; i++) { const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4; P.push({ x: X, y: Y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1, s: 3 + Math.random() * 5, r: a, k: 'f' }); }
       P.push({ x: X, y: Y, vx: 0, vy: 0, l: 1, s: 0, r: 0, k: 'ring' });
     };
+    const wakeIdle = () => {
+      if (!idleFadeRef.current) return;
+      document.body.classList.remove('idle-chrome');
+      clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => document.body.classList.add('idle-chrome'), IDLE_MS);
+    };
     const onMove = (e: MouseEvent) => {
       mx = e.clientX; my = e.clientY;
       if (Math.hypot(mx - lx, my - ly) > 14) { lx = mx; ly = my; P.push({ x: mx, y: my, vx: (Math.random() - 0.5) * 1.2, vy: Math.random() * 1.2 + 0.3, l: 1, s: 3 + Math.random() * 4, r: Math.random() * 6, k: 'f' }); }
       ring.classList.toggle('big', !!(e.target as Element)?.closest?.('a,button,input,select,.track,.sleigh-hot'));
+      wakeIdle();
     };
     const onDown = (e: MouseEvent) => burstFn(e.clientX, e.clientY);
+    const onTouch = () => wakeIdle();
+    const onKey = () => wakeIdle();
+    if (idleFadeRef.current) wakeIdle();
     const flake = (p: P) => {
       x.save(); x.translate(p.x, p.y); x.rotate(p.r);
       x.strokeStyle = `rgba(220,245,255,${p.l})`; x.lineWidth = 1.4; x.beginPath();
@@ -63,18 +77,23 @@ export default function Effects({ snow }: { snow: boolean }) {
     addEventListener('resize', size);
     addEventListener('mousemove', onMove);
     addEventListener('mousedown', onDown);
+    addEventListener('touchstart', onTouch);
+    addEventListener('keydown', onKey);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(idleTimer);
       removeEventListener('resize', size);
       removeEventListener('mousemove', onMove);
       removeEventListener('mousedown', onDown);
-      document.body.classList.remove('fx');
+      removeEventListener('touchstart', onTouch);
+      removeEventListener('keydown', onKey);
+      document.body.classList.remove('fx', 'idle-chrome');
     };
   }, []);
 
   return (
     <>
-      <canvas id="fx" ref={cv} aria-hidden="true" />
+      <canvas id="fx" className={behind ? 'behind' : ''} ref={cv} aria-hidden="true" />
       <div id="cur" ref={cur} />
     </>
   );

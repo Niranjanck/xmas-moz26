@@ -55,7 +55,7 @@ export default function App() {
       {page === 'countdown' && <Countdown state={state} />}
       {page === 'race' && <Race state={state} />}
       {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate onUnlock={() => { setAdminUnlocked(); setUnlocked(true); }} />)}
-      <Effects snow={page === 'race'} />
+      <Effects snow={page === 'race'} idleFade={page === 'race'} behind={page === 'race'} />
     </>
   );
 }
