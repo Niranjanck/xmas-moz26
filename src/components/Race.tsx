@@ -3,6 +3,7 @@ import type { State } from '../store';
 import { DURATION, KIND_LABEL, kinds, ranked, ranks } from '../ranking';
 import { createLanes, type LaneEngine } from '../three/laneEngine';
 import { IC, TI, veh } from '../icons';
+import PillLink from './PillLink';
 
 /** Static SVG artwork from icons.ts (constant strings, no user data). */
 const Svg = ({ html, className }: { html: string; className?: string }) => (
@@ -64,6 +65,7 @@ export default function Race({ state }: { state: State }) {
 
   return (
     <section className="page on" id="race" ref={root}>
+      <PillLink href="#countdown" label="Home" />
       <div className="r-wrap">
         <div className="r-top">
           <div className="r-title">

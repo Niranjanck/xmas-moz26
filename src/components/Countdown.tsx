@@ -3,6 +3,7 @@ import type { State } from '../store';
 import { parseLocal } from '../ranking';
 import { setCountdownTarget } from '../three/world';
 import { createCity, type CityEngine } from '../three/cityEngine';
+import PillLink from './PillLink';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -56,6 +57,7 @@ export default function Countdown({ state }: { state: State }) {
     <section className="page on" id="countdown">
       <canvas id="city" ref={canvas} aria-hidden="true" />
       {gl === false && <div className="nogl" />}
+      <PillLink href="#race" label="Team score" />
       <div className="cd-ui">
         <div className="cd-top"><h1 className="sr">{state.title || 'Christmas Celebration'}</h1></div>
         <div>
