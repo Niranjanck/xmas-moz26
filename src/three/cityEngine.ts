@@ -6,6 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { makeWorld } from './world';
+import { fetchTotalLeader } from '../gameLeader';
 
 export interface CityEngine {
   start(): void;
@@ -56,7 +57,7 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
     W.CT.px = (h * Math.min(devicePixelRatio, pr || 1)) / (2 * Math.tan((W.camera.fov * Math.PI) / 360));
   };
 
-  // pointer: steer the camera, click or drag the cloud digits, click empty sky for a gust of snow
+  // pointer: steer the camera, click the sleigh to call the total leader, click or drag the cloud digits, click empty sky for a gust of snow
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down = false;
   let lastL: THREE.Vector3 | null = null;
@@ -67,16 +68,35 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
     return W.CT.local(ray.ray) as THREE.Vector3 | null;
   };
   const onMove = (e: MouseEvent) => W.mouse((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
-  const onDown = (e: PointerEvent) => { const l = toLocal(e); down = true; lastL = l; if (l) W.CT.blast(l); else W.gust(); };
+  let fetching = false;
+  const summon = () => {
+    if (fetching) return;
+    if (W.sleighParked()) { W.sleighRelease(); return; }
+    fetching = true;
+    canvas.classList.add('sleigh-hot');
+    W.sleighNotice();
+    fetchTotalLeader().then((leader) => {
+      if (leader) W.sleighReveal(leader.name, leader.score);
+      else W.sleighCancel();
+    }).catch(() => W.sleighCancel()).finally(() => { fetching = false; });
+  };
+  const onDown = (e: PointerEvent) => {
+    const l = toLocal(e);
+    if (W.sleighHit(ray.ray)) { summon(); return; }
+    down = true; lastL = l; if (l) W.CT.blast(l); else W.gust();
+  };
   const onPMove = (e: PointerEvent) => {
     const l = toLocal(e);
+    const onSleigh = !!W.sleighHit(ray.ray);
+    canvas.classList.toggle('sleigh-hot', onSleigh || fetching);
+    if (onSleigh) return;
     canvas.style.cursor = l ? 'grab' : '';
     if (!l) { lastL = null; return; }
     if (down && lastL) W.CT.drag(l, l.x - lastL.x, l.y - lastL.y); else W.CT.hover(l);
     lastL = l;
   };
   const onUp = () => { down = false; };
-  const onLeave = () => { lastL = null; };
+  const onLeave = () => { lastL = null; canvas.classList.remove('sleigh-hot'); };
   addEventListener('resize', size);
   addEventListener('mousemove', onMove);
   addEventListener('pointerup', onUp);

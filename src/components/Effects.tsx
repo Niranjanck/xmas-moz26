@@ -31,7 +31,7 @@ export default function Effects({ snow }: { snow: boolean }) {
     const onMove = (e: MouseEvent) => {
       mx = e.clientX; my = e.clientY;
       if (Math.hypot(mx - lx, my - ly) > 14) { lx = mx; ly = my; P.push({ x: mx, y: my, vx: (Math.random() - 0.5) * 1.2, vy: Math.random() * 1.2 + 0.3, l: 1, s: 3 + Math.random() * 4, r: Math.random() * 6, k: 'f' }); }
-      ring.classList.toggle('big', !!(e.target as Element)?.closest?.('a,button,input,select,.track'));
+      ring.classList.toggle('big', !!(e.target as Element)?.closest?.('a,button,input,select,.track,.sleigh-hot'));
     };
     const onDown = (e: MouseEvent) => burstFn(e.clientX, e.clientY);
     const flake = (p: P) => {

@@ -8,6 +8,11 @@ const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.leng
 const scene=new T.Scene();scene.background=new T.Color(0x070c1c);scene.fog=new T.FogExp2(0x101a36,.0075);
 const camera=new T.PerspectiveCamera(40,1,.1,700);
 const upd=[],envMats=[];
+// Clicking the passing sleigh fetches the total leader. The camera keeps its orbit. The sleigh finishes the circle, then holds in front of the lens, side-on, with the banner trailing.
+let rideMode='fly',rideBusy=false,rideU=0,bannerOpen=0,lastName='',lastScore=0,rideSpin=1,rideAng0=0,rideDAng=Math.PI,rideR0=40,rideY0=18,rideDur=8,rideLeadU=.24,rideS=0;
+const rideFrom=new T.Vector3(),rideQ=new T.Quaternion(),rideHead=new T.Vector3(1,0,0),flyHead=new T.Vector3(1,0,0),rideStop=new T.Vector3(),rideFace=new T.Vector3(1,0,0);
+let rideS0=1.15,paintBanner=()=>{};
+let sleighHit=()=>false,sleighNotice=()=>{},sleighReveal=()=>{},sleighCancel=()=>{},sleighParked=()=>false,sleighRelease=()=>{};
 const std=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.85,metalness:0,...o});
 const glow=(c,i=3)=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i,roughness:.4});
 function M(geo,mat,cast=true,recv=true){const m=new T.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=recv;return m}
@@ -341,20 +346,94 @@ const santa=new T.Group();scene.add(santa);
  [-.75,.75].forEach(x=>{const lg=new T.BufferGeometry().setFromPoints([new T.Vector3(x*.9,1.1,1.8),new T.Vector3(x,1.6,11.4),new T.Vector3(0,1.6,14)]);santa.add(new T.Line(lg,lineM))});
  // sparkle trail
  const tr=[];for(let i=0;i<160;i++){const s=new T.Sprite(new T.SpriteMaterial({map:soft,color:i%3?0xffd070:0xffffff,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,fog:false}));scene.add(s);tr.push({s,l:0,v:new T.Vector3()})}
- let ti=0;const tmp=new T.Vector3(),fw=new T.Vector3(),rt=new T.Vector3(),prev=new T.Vector3();
+ let ti=0;const tmp=new T.Vector3(),fw=new T.Vector3(),rt=new T.Vector3(),prev=new T.Vector3(),_p=new T.Vector3(),_a=new T.Vector3(),_b=new T.Vector3(),_end=new T.Vector3(),_quat=new T.Quaternion();
  santa.scale.setScalar(1.15);
+ const hitBox=new T.Mesh(new T.BoxGeometry(16,9,30),new T.MeshBasicMaterial({visible:false,depthWrite:false}));hitBox.position.set(0,2.2,7);santa.add(hitBox);
+ const picker=new T.Raycaster();
+ sleighHit=(ray)=>{if(!santa.visible||rideMode==='arc'||rideMode==='away'||rideBusy)return false;santa.updateWorldMatrix(true,true);picker.set(ray.origin,ray.direction);return picker.intersectObject(hitBox,false).length>0};
+ sleighNotice=()=>{if(rideMode==='fly')rideBusy=true};
+ sleighCancel=()=>{rideBusy=false};
+ sleighParked=()=>rideMode==='hover';
+ sleighRelease=()=>{if(rideMode!=='hover')return;rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||.48;rideU=0;rideMode='away';rideBusy=false};
+ sleighReveal=(name,score)=>{lastName=String(name||'');lastScore=+score||0;paintBanner(lastName,lastScore);rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||1.15;
+  rideHead.copy(flyHead);rideHead.y=0;if(rideHead.lengthSq()<1e-4)rideHead.set(1,0,0);else rideHead.normalize();
+  const lead=16,lx=rideFrom.x+rideHead.x*lead,lz=rideFrom.z+rideHead.z*lead,TAU=Math.PI*2;
+  rideAng0=Math.atan2(lx,lz);rideR0=Math.hypot(lx,lz);rideY0=rideFrom.y;
+  const camA=Math.atan2(camera.position.x,camera.position.z);
+  rideSpin=Math.sign(lz*rideHead.x-lx*rideHead.z)||1;
+  let d=camA-rideAng0;if(rideSpin>0){d=((d%TAU)+TAU)%TAU;if(d<.7)d+=TAU}else{d=(((-d)%TAU)+TAU)%TAU;if(d<.7)d+=TAU;d=-d}
+  rideDAng=d;rideFace.copy(rideHead);const leadT=lead/9,spiralT=3.2+Math.abs(d)/TAU*5.4;rideDur=leadT+spiralT;rideLeadU=leadT/rideDur;
+  rideU=0;rideS=0;rideMode='arc';rideBusy=false;santa.visible=true};
  const sil=new T.MeshBasicMaterial({color:0x030409,fog:false}),silL=new T.LineBasicMaterial({color:0x030409,fog:false});lead.nose.material.fog=false;
+ const RIDE_R1=24,RIDE_Y1=8.6,RIDE_SC=0.48;
+ function stopAt(out){out.copy(camera.position).addScaledVector(camera.getWorldDirection(_end),5.45);out.y-=0.9}
+ function ridePos(u,out){if(u<=rideLeadU){const f=rideLeadU>0?u/rideLeadU:1;out.copy(rideFrom).addScaledVector(rideHead,16*f);out.y=rideY0;return}
+  const f=(u-rideLeadU)/Math.max(1e-4,1-rideLeadU),s=1-Math.pow(1-f,1.55),rs=Math.min(1,s/.48),rse=rs*rs*(3-2*rs);
+  const ang=rideAng0+rideDAng*s,R=rideR0+(RIDE_R1-rideR0)*rse,y=rideY0+(RIDE_Y1-rideY0)*rse;out.set(Math.sin(ang)*R,y,Math.cos(ang)*R);
+  if(s>.8){stopAt(rideStop);out.lerp(rideStop,Math.min(1,(s-.8)/.2))}}
  upd.push((t,dt)=>{const C=24,p=(t%C)/C;
   fw.copy(moonDir);rt.set(-fw.z,0,fw.x);
-  const k=Math.floor(t/C)%2?1:-1;const x=(p*2-1)*95*k;
-  prev.copy(santa.position);
-  santa.position.copy(camera.position).addScaledVector(fw,78).addScaledVector(rt,x);santa.position.y=camera.position.y+78*Math.tan(MOON_EL)-18+Math.sin(p*Math.PI*2)*4+Math.sin(t*1.3)*.6;
-  tmp.copy(rt).multiplyScalar(k);santa.lookAt(santa.position.clone().add(tmp).add(new T.Vector3(0,Math.cos(p*Math.PI*2)*.12,0)));santa.rotateZ(Math.sin(t*.9)*.06*k);
-  for(const d of deer){const ph=t*9+d.g.position.z;d.legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+(i<2?0:Math.PI))*.9);d.g.position.y=.2+Math.sin(ph)*.12;d.head.rotation.x=Math.sin(ph)*.08}
-  lead.nose.material.emissiveIntensity=9+Math.sin(t*6)*4;
-  if(santa.visible!==(p>.02&&p<.98))santa.visible=p>.02&&p<.98;
-  for(let n=0;n<4&&santa.visible;n++){const q=tr[ti++%tr.length];q.s.position.set(rnd(-.6,.6),rnd(.4,1.2),rnd(-2.4,-1.6));santa.localToWorld(q.s.position);q.v.set(rnd(-.4,.4),rnd(-1.2,-.3),rnd(-.4,.4));q.l=1}
+  const k=Math.floor(t/C)%2?1:-1;
+  if(rideMode==='arc'){rideU=Math.min(1,rideU+dt/rideDur);const u=rideU;ridePos(u,_p);ridePos(Math.min(1,u+.045),_a);santa.position.copy(_p);
+   const f=u<=rideLeadU?0:(u-rideLeadU)/Math.max(1e-4,1-rideLeadU);rideS=1-Math.pow(1-f,1.55);
+   if(f<=0){if(_a.distanceToSquared(_p)>1e-4)santa.lookAt(_a)}
+   else{const ang=rideAng0+rideDAng*rideS;rideFace.set(Math.cos(ang)*rideSpin,0,-Math.sin(ang)*rideSpin);_b.copy(_p).addScaledVector(rideFace,14);santa.lookAt(_b)}
+   if(u<.14){_quat.copy(santa.quaternion);santa.quaternion.copy(rideQ).slerp(_quat,u/.14)}
+   const rs=Math.min(1,rideS/.48),rse=rs*rs*(3-2*rs);
+   santa.scale.setScalar(rideS0+(RIDE_SC-rideS0)*rse);
+   santa.rotateZ(Math.sin(Math.PI*Math.min(1,f))*.34*rideSpin);santa.visible=true;if(u>=1)rideMode='hover'}
+  if(rideMode==='hover'){stopAt(_p);_p.y+=Math.sin(t*1.15)*.08;santa.position.copy(_p);
+   const dx=camera.position.x,dz=camera.position.z,hl=Math.hypot(dx,dz)||1;rideFace.set(rideSpin*dz/hl,0,-rideSpin*dx/hl);
+   _b.copy(santa.position).addScaledVector(rideFace,14);santa.lookAt(_b);
+   santa.rotateZ(Math.sin(t*.7)*.02);santa.scale.setScalar(RIDE_SC);santa.visible=true}
+  if(rideMode==='away'){rideU=Math.min(1,rideU+dt/2.6);const u=rideU*rideU*(3-2*rideU),x=(p*2-1)*95*k;
+   _p.copy(camera.position).addScaledVector(fw,78).addScaledVector(rt,x);_p.y=camera.position.y+78*Math.tan(MOON_EL)-18+Math.sin(p*Math.PI*2)*4+Math.sin(t*1.3)*.6;
+   santa.position.lerpVectors(rideFrom,_p,u);tmp.copy(rt).multiplyScalar(k);santa.lookAt(santa.position.clone().add(tmp));
+   if(u<1){_quat.copy(santa.quaternion);santa.quaternion.copy(rideQ).slerp(_quat,u)}
+   santa.scale.setScalar(rideS0+(1.15-rideS0)*u);santa.visible=true;if(rideU>=1)rideMode='fly'}
+  if(rideMode==='fly'){const x=(p*2-1)*95*k;
+   prev.copy(santa.position);
+   santa.position.copy(camera.position).addScaledVector(fw,78).addScaledVector(rt,x);santa.position.y=camera.position.y+78*Math.tan(MOON_EL)-18+Math.sin(p*Math.PI*2)*4+Math.sin(t*1.3)*.6;
+   flyHead.copy(rt).multiplyScalar(k);
+   tmp.copy(flyHead);santa.lookAt(santa.position.clone().add(tmp).add(new T.Vector3(0,Math.cos(p*Math.PI*2)*.12,0)));santa.rotateZ(Math.sin(t*(rideBusy?2.4:.9))*(rideBusy?.16:.06)*k);
+   santa.scale.setScalar(rideBusy?1.15+Math.sin(t*8)*.05:1.15);
+   if(santa.visible!==(p>.02&&p<.98))santa.visible=p>.02&&p<.98}
+  for(const d of deer){const ph=t*(rideMode==='fly'?9:12)+d.g.position.z;d.legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+(i<2?0:Math.PI))*.9);d.g.position.y=.2+Math.sin(ph)*.12;d.head.rotation.x=Math.sin(ph)*.08}
+  const flying=rideMode==='fly';
+  lan.intensity=flying?60:0;lamp.material.emissiveIntensity=flying?8:0;lamp.visible=flying;
+  lead.nose.material.emissiveIntensity=(rideMode==='fly'?(rideBusy?16:9):3)+Math.sin(t*6)*(rideMode==='fly'?4:1.2);
+  for(let n=0;n<4&&santa.visible&&rideMode!=='hover';n++){const q=tr[ti++%tr.length];q.s.position.set(rnd(-.6,.6),rnd(.4,1.2),rnd(-2.4,-1.6));santa.localToWorld(q.s.position);q.v.set(rnd(-.4,.4),rnd(-1.2,-.3),rnd(-.4,.4));q.l=1}
   for(const q of tr){if(q.l<=0)continue;q.l-=dt*.55;q.s.position.addScaledVector(q.v,dt);q.s.material.opacity=Math.max(0,q.l);q.s.scale.setScalar(.35+(1-q.l)*.5+Math.random()*.2)}})}
+/* flying banner towed from the back of the sleigh cart */
+{const banner=new T.Group();banner.position.set(0,1.85,-2.15);banner.visible=false;santa.add(banner);
+ const goldB=std(0xe0b040,{metalness:.85,roughness:.28,emissive:0x6a4a10,emissiveIntensity:.45});envMats.push(goldB);
+ const hitch=M(new T.BoxGeometry(1.7,.07,.07),goldB,false,false);banner.add(hitch);
+ [-.82,.82].forEach(x=>{const peg=M(new T.SphereGeometry(.09,8,6),goldB,false,false);peg.position.set(x,0,0);banner.add(peg)});
+ const bc=document.createElement('canvas');bc.width=1400;bc.height=420;const bx=bc.getContext('2d');
+ const btex=new T.CanvasTexture(bc);btex.colorSpace=T.SRGBColorSpace;
+ const BW=7.2,BH=2.15,clothMat=new T.MeshBasicMaterial({map:btex,transparent:true,depthWrite:true,fog:false,toneMapped:true,side:T.FrontSide});
+ const clothGeo=new T.PlaneGeometry(BW,BH,22,4);clothGeo.translate(-BW/2,0,0);
+ const clothGeoB=new T.PlaneGeometry(BW,BH,22,4);clothGeoB.translate(BW/2,0,0);
+ const cloth=new T.Mesh(clothGeo,clothMat);cloth.rotation.y=-Math.PI/2;cloth.position.z=-.15;cloth.scale.x=.02;cloth.frustumCulled=false;banner.add(cloth);
+ const clothB=new T.Mesh(clothGeoB,clothMat);clothB.rotation.y=Math.PI/2;clothB.position.z=-.15;clothB.scale.x=.02;clothB.frustumCulled=false;clothB.visible=false;banner.add(clothB);
+ const basePos=Float32Array.from(clothGeo.attributes.position.array),basePosB=Float32Array.from(clothGeoB.attributes.position.array);
+ const toCam=new T.Vector3();
+ function rr(x,l,t,w,h,r){x.beginPath();x.moveTo(l+r,t);x.arcTo(l+w,t,l+w,t+h,r);x.arcTo(l+w,t+h,l,t+h,r);x.arcTo(l,t+h,l,t,r);x.arcTo(l,t,l+w,t,r);x.closePath()}
+ paintBanner=(name,score)=>{if(!bx)return;bx.clearRect(0,0,1400,420);bx.fillStyle='#6a1218';rr(bx,16,16,1368,388,36);bx.fill();
+  bx.lineWidth=12;bx.strokeStyle='#8a6840';rr(bx,36,36,1328,348,28);bx.stroke();bx.lineWidth=3;bx.strokeStyle='#a48458';rr(bx,52,52,1296,316,20);bx.stroke();
+  bx.fillStyle='#1c0609';rr(bx,78,140,1244,148,16);bx.fill();
+  bx.textAlign='center';bx.textBaseline='middle';bx.fillStyle='#b39a72';bx.font='700 46px Outfit, sans-serif';bx.fillText('TOTAL LEADER',700,96);
+  bx.fillStyle='#c4b08a';let size=108;const label=name||'';do{bx.font=`800 ${size}px Poppins, "Arial Black", sans-serif`;size-=2}while(size>34&&bx.measureText(label).width>1180);
+  bx.fillText(label,700,214);bx.fillStyle='#b39a72';bx.font='700 42px Outfit, sans-serif';bx.fillText(Number(score||0).toLocaleString('en-US'),700,318);btex.needsUpdate=true};
+ try{document.fonts&&document.fonts.ready.then(()=>{if(lastName)paintBanner(lastName,lastScore)})}catch(e){}
+ upd.push((t,dt)=>{const goal=rideMode==='hover'?1:rideMode==='arc'?Math.max(0,(rideS-.7)/.3):0;
+  bannerOpen+=(goal-bannerOpen)*Math.min(1,dt*3.2);banner.visible=bannerOpen>.03;
+  santa.updateWorldMatrix(true,false);toCam.copy(camera.position);santa.worldToLocal(toCam);
+  const open=Math.max(.02,bannerOpen),faceB=toCam.x>0;cloth.visible=!faceB;clothB.visible=faceB;
+  cloth.scale.x=clothB.scale.x=open;clothMat.opacity=Math.min(1,bannerOpen*1.4);
+  const wave=(geo,base,sign)=>{const arr=geo.attributes.position;for(let i=0;i<arr.count;i++){const bx0=base[i*3],by0=base[i*3+1],tail=Math.max(0,sign*bx0/BW);
+   arr.setY(i,by0-tail*tail*.22+Math.sin(t*2.1+bx0*.8)*.05*tail);arr.setZ(i,Math.sin(t*2.8+bx0*1.1)*.16*tail+Math.sin(t*1.4+by0)*.03*tail)}arr.needsUpdate=true};
+  wave(clothGeo,basePos,-1);wave(clothGeoB,basePosB,1)})}
 /* snowfall: fine + big foreground flakes */
 const fall=[];function flakes(n,size,op,box,speed){const p=new Float32Array(n*3),ph=new Float32Array(n),sp=new Float32Array(n);
  for(let i=0;i<n;i++){p[i*3]=rnd(-box,box);p[i*3+1]=rnd(0,60);p[i*3+2]=rnd(-box,box);ph[i]=rnd(0,6.3);sp[i]=rnd(.6,1.4)*speed}
@@ -438,7 +517,7 @@ const CT={group:new T.Group(),pts:null,ok:false};
 const look=new T.Vector3(0,6.5,0);let mx=0,my=0,sx=0,sy=0;
 function camAt(t){sx+=(mx-sx)*.03;sy+=(my-sy)*.03;const a=t*.04+sx*.6+.6,r=30+Math.sin(t*.07)*1.8-sy*1.2,y=Math.max(4.5,8+Math.sin(t*.05)*1.6-sy*2);
  camera.position.set(Math.sin(a)*r+Math.sin(t*1.3)*.04,y+Math.sin(t*1.7)*.03,Math.cos(a)*r);look.set(Math.sin(t*.11)*1.5,12.5+Math.sin(t*.09)*1.2-sy*2,0);camera.lookAt(look);treeL.intensity=26+Math.sin(t*3)*2}
-return{scene,camera,envMats,CT,update(t,dt){camAt(t);for(const f of upd)f(t,dt)},mouse(x,y){mx=x;my=y},gust(){gust=1}}}
+return{scene,camera,envMats,CT,update(t,dt){camAt(t);for(const f of upd)f(t,dt)},mouse(x,y){mx=x;my=y},gust(){gust=1},sleighHit,sleighNotice,sleighReveal,sleighCancel,sleighParked,sleighRelease}}
 /*WORLD-END*/
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const typed: (T: typeof import('three')) => any = makeWorld;
