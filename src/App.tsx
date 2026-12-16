@@ -4,14 +4,15 @@ import Countdown from './components/Countdown';
 import Race from './components/Race';
 import Teams from './components/Teams';
 import Admin from './components/Admin';
+import Members from './components/Members';
 import AdminGate from './components/AdminGate';
 import Effects from './components/Effects';
 import AudioControls from './components/AudioControls';
 import { audio } from './audio';
 import { signOut, useSignedIn } from './auth';
 
-type Page = 'countdown' | 'race' | 'teams' | 'admin';
-const PAGES: Page[] = ['countdown', 'race', 'teams', 'admin'];
+type Page = 'countdown' | 'race' | 'teams' | 'admin' | 'members';
+const PAGES: Page[] = ['countdown', 'race', 'teams', 'admin', 'members'];
 const fromHash = (): Page => {
   const h = location.hash.slice(1) as Page;
   return PAGES.includes(h) ? h : 'countdown';
@@ -45,7 +46,11 @@ export default function App() {
     return () => { removeEventListener('hashchange', onHash); removeEventListener('keydown', onKey); };
   }, []);
 
-  useEffect(() => { document.title = page === 'admin' ? 'Control room · Christmas celebration' : 'Christmas celebration'; }, [page]);
+  useEffect(() => {
+    document.title = page === 'admin' ? 'Control room · Christmas celebration'
+      : page === 'members' ? 'Members · Christmas celebration'
+      : 'Christmas celebration';
+  }, [page]);
 
   const firstNav = useRef(true);
   useEffect(() => {
@@ -56,12 +61,13 @@ export default function App() {
 
   return (
     <>
-      {page === 'admin' && unlocked && (
+      {(page === 'admin' || page === 'members') && unlocked && (
         <nav aria-label="Screens">
           <a href="#countdown">Countdown</a>
           <a href="#race">Race</a>
           <a href="#teams">Teams</a>
-          <a href="#admin" className="on">Control room</a>
+          <a href="#admin" className={page === 'admin' ? 'on' : ''}>Control room</a>
+          <a href="#members" className={page === 'members' ? 'on' : ''}>Members</a>
           <button type="button" onClick={toggleFullscreen}>Present</button>
           <button type="button" onClick={signOut}>Sign out</button>
         </nav>
@@ -70,6 +76,7 @@ export default function App() {
       {page === 'race' && <Race state={state} />}
       {page === 'teams' && <Teams state={state} />}
       {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate signedIn={signedIn} />)}
+      {page === 'members' && (unlocked ? <Members state={state} /> : <AdminGate signedIn={signedIn} />)}
       <Effects snow={page === 'race'} idleFade={page === 'race'} behind={page === 'race'} />
       <AudioControls />
     </>

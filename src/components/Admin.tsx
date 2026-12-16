@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent } from 'react';
-import { addPoints as savePoints, parseMembers, resetToSeed, uid, update, useSyncStatus, type State } from '../store';
+import { addPoints as savePoints, resetToSeed, uid, update, useSyncStatus, type State } from '../store';
 import { KIND_LABEL, kinds, ranked, ranks, total } from '../ranking';
 import { burst } from './Effects';
 import { audio, useAudioState } from '../audio';
@@ -29,6 +29,71 @@ function ConfirmButton({ label, onConfirm, variant = 'text', text = 'Delete' }: 
       onClick={() => (armed ? onConfirm() : setArmed(true))}>
       {armed ? 'Sure?' : text}
     </button>
+  );
+}
+
+function TeamChip({ team }: { team: State['teams'][number] }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(team.name);
+  const [color, setColor] = useState(team.color);
+
+  const startEdit = () => { setName(team.name); setColor(team.color); setEditing(true); };
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    update((d) => { const t = d.teams.find((x) => x.id === team.id); if (t) { t.name = trimmed; t.color = color; } });
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <form className="chip chip-edit" onSubmit={save}>
+        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label={`Colour for ${team.name}`} />
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus aria-label={`Rename ${team.name}`} />
+        <button type="submit" className="icon-btn edit" aria-label="Save">✓</button>
+        <button type="button" className="icon-btn edit" aria-label="Cancel" onClick={() => setEditing(false)}>×</button>
+      </form>
+    );
+  }
+  return (
+    <span className="chip">
+      <span className="dot" style={{ color: team.color, background: team.color }} />{team.name}
+      <button type="button" className="icon-btn edit" aria-label={`Edit ${team.name}`} onClick={startEdit}>✎</button>
+      <ConfirmButton variant="icon" label={`Delete ${team.name} (also removes its scores)`}
+        onConfirm={() => update((d) => { d.teams = d.teams.filter((x) => x.id !== team.id); delete d.scores[team.id]; })} />
+    </span>
+  );
+}
+
+function TaskChip({ task }: { task: State['tasks'][number] }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(task.name);
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    update((d) => { const k = d.tasks.find((x) => x.id === task.id); if (k) k.name = trimmed; });
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <form className="chip chip-edit" onSubmit={save}>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus aria-label={`Rename ${task.name}`} />
+        <button type="submit" className="icon-btn edit" aria-label="Save">✓</button>
+        <button type="button" className="icon-btn edit" aria-label="Cancel" onClick={() => setEditing(false)}>×</button>
+      </form>
+    );
+  }
+  return (
+    <span className="chip">
+      {task.name}
+      <button type="button" className="icon-btn edit" aria-label={`Edit ${task.name}`} onClick={() => { setName(task.name); setEditing(true); }}>✎</button>
+      <ConfirmButton variant="icon" label={`Delete task ${task.name}`}
+        onConfirm={() => update((d) => { d.tasks = d.tasks.filter((x) => x.id !== task.id); for (const t in d.scores) delete d.scores[t][task.id]; })} />
+    </span>
   );
 }
 
@@ -189,7 +254,10 @@ export default function Admin({ state }: { state: State }) {
             <summary><span className="chev">▸</span> Setup <span className="hint">{state.teams.length} teams · {state.tasks.length} tasks</span></summary>
 
             <div className="card">
-              <h3>Teams</h3>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ margin: 0 }}>Teams</h3>
+                <a className="btn ghost" href="#members">Manage members →</a>
+              </div>
               <p className="sub">Add a team, pick its colour, or remove it.</p>
               <form onSubmit={addTeam}>
                 <div className="row">
@@ -213,21 +281,9 @@ export default function Admin({ state }: { state: State }) {
                 </div>
               </form>
               <div className="chips">
-                {state.teams.map((t) => (
-                  <span className="chip" key={t.id}>
-                    <span className="dot" style={{ color: t.color, background: t.color }} />{t.name}
-                    <ConfirmButton variant="icon" label={`Delete ${t.name} (also removes its scores)`}
-                      onConfirm={() => update((d) => { d.teams = d.teams.filter((x) => x.id !== t.id); delete d.scores[t.id]; })} />
-                  </span>
-                ))}
+                {state.teams.map((t) => <TeamChip key={t.id} team={t} />)}
                 {!state.teams.length && <span className="sub">No teams yet. Add one above.</span>}
               </div>
-              {state.teams.map((t) => (
-                <label key={t.id} style={{ marginTop: 12 }}>{t.name} members (separate with commas)
-                  <textarea key={(t.members ?? []).join(', ')} rows={3} defaultValue={(t.members ?? []).join(', ')}
-                    onBlur={(e) => { const members = parseMembers(e.target.value); update((d) => { const x = d.teams.find((y) => y.id === t.id); if (x) x.members = members; }); }} />
-                </label>
-              ))}
             </div>
 
             <div className="card">
@@ -238,13 +294,7 @@ export default function Admin({ state }: { state: State }) {
                 <button className="btn pri">Add task</button>
               </form>
               <div className="chips">
-                {state.tasks.map((k) => (
-                  <span className="chip" key={k.id}>
-                    {k.name}
-                    <ConfirmButton variant="icon" label={`Delete task ${k.name}`}
-                      onConfirm={() => update((d) => { d.tasks = d.tasks.filter((x) => x.id !== k.id); for (const t in d.scores) delete d.scores[t][k.id]; })} />
-                  </span>
-                ))}
+                {state.tasks.map((k) => <TaskChip key={k.id} task={k} />)}
                 {!state.tasks.length && <span className="sub">No tasks yet. Add one above.</span>}
               </div>
             </div>

@@ -1,11 +1,12 @@
 # Christmas celebration
 
-A four-screen React app for the office Christmas party:
+A React app for the office Christmas party:
 
 - **Countdown**: a 3D Christmas Eve town with a cloud countdown in the sky, Santa's sleigh, kids playing in the snow and the company logo on the tree.
 - **Race**: the "Christmas Grand Prix" leaderboard. Each team's vehicle moves along its lane in proportion to its score, with a score table per task below.
 - **Teams**: every team with its members.
-- **Control room**: add or delete teams and tasks, edit team members, enter scores, and set the event title, date and time.
+- **Control room**: add or delete teams and tasks, enter scores, and set the event title, date and time.
+- **Members** (sign-in needed): add or remove people in each team, and draw names at random with "Take a lott".
 
 Built with React 18, TypeScript, Vite and three.js.
 
@@ -119,6 +120,7 @@ src/
     Countdown.tsx      countdown screen
     Race.tsx           race screen and score table
     Teams.tsx          teams and their members
+    Members.tsx        edit members, lottery draw
     Admin.tsx          Control room
     Effects.tsx        cursor trail, click bursts, snowfall
     AudioControls.tsx  sound icon: unlocks audio on first click, then mutes/unmutes

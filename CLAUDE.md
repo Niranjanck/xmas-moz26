@@ -16,7 +16,7 @@ No test suite, no lint config. `typecheck` is the only automated check — run i
 
 ## What this is
 
-Single-page React 18 + TypeScript + three.js app for an office Christmas party, built with Vite. Four full-screen "pages" selected by `location.hash` (`App.tsx`): `countdown`, `race`, `teams`, `admin`. No router. Keyboard shortcuts switch pages on display screens (1/2/3/4, F for fullscreen) — see `App.tsx`'s `onKey` handler.
+Single-page React 18 + TypeScript + three.js app for an office Christmas party, built with Vite. Five full-screen "pages" selected by `location.hash` (`App.tsx`): `countdown`, `race`, `teams`, `admin`, `members`. No router. Keyboard shortcuts switch pages on display screens (1/2/3/4, F for fullscreen) — see `App.tsx`'s `onKey` handler.
 
 Intended usage is two browser windows, on the same or different computers: one showing Countdown or Race on a projector, one as the Control room (`admin`) for entering scores. See README.md for party-operator instructions and the vehicle/ranking rules — don't duplicate that content here.
 
@@ -24,7 +24,7 @@ Intended usage is two browser windows, on the same or different computers: one s
 
 `store.ts` is the entire data layer: one `State` object (title, event datetime, teams, tasks, scores) mirrored live from `/party` in Firebase Realtime Database. Components read it through `useStore()`. Writes go through `update((draft) => { ... })`, which diffs the draft and writes only the changed paths, or `addPoints()`, which uses a server-side increment so simultaneous scorers don't overwrite each other. Writes are ignored until live data has loaded (`useSyncStatus().loaded`); the Control room stays hidden until then.
 
-In the database, teams and tasks are objects keyed by id with an `order` field, not arrays. `localStorage` is only a startup/offline cache of the last state (audio settings also live there, per device). On an empty database, the first sign-in uploads that browser's data. `seed.json` is the default/reset data.
+In the database, teams and tasks are objects keyed by id with an `order` field, not arrays. `lotteryPicks` keys contain member names, so they are percent-encoded in the database (Firebase forbids `.` and others in keys). `localStorage` is only a startup/offline cache of the last state (audio settings also live there, per device). On an empty database, the first sign-in uploads that browser's data. `seed.json` is the default/reset data.
 
 `auth.ts` wraps Firebase email/password sign-in for the Control room. Hiding the UI is not the protection: `database.rules.json` is, allowing writes only for one UID. It must be pasted into the Firebase console by hand; there is no deploy step. Config comes from `VITE_FIREBASE_*` in `.env`.
 

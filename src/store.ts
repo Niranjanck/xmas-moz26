@@ -18,6 +18,8 @@ export interface State {
   tasks: Task[];
   /** scores[teamId][taskId] */
   scores: Record<string, Record<string, number>>;
+  /** Lottery draw counts, keyed "teamId::memberName" — how many times each member has been picked. */
+  lotteryPicks?: Record<string, number>;
 }
 
 /** Connection to the database. `loaded` means `state` holds live data, not just this browser's last copy. */
@@ -25,7 +27,7 @@ export interface SyncStatus { online: boolean; loaded: boolean; error: string | 
 
 type Keyed<T> = Record<string, Omit<T, 'id'>>;
 /** Shape stored at /party. Firebase drops empty objects, so any part can be missing. */
-interface DbState { title?: string; event?: string; teams?: Keyed<Team>; tasks?: Keyed<Task>; scores?: State['scores'] }
+interface DbState { title?: string; event?: string; teams?: Keyed<Team>; tasks?: Keyed<Task>; scores?: State['scores']; lotteryPicks?: State['lotteryPicks'] }
 
 const CACHE_KEY = 'xmas-party-cache-v2';
 /** Data from before the move to Firebase. Only read, never overwritten. */
@@ -61,18 +63,27 @@ function fromKeyed<T extends { id: string; order?: number }>(items: Keyed<T> = {
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : 1));
 }
 /** Comma-separated text to a list of names. */
-export const parseMembers = (text: string): string[] => text.split(',').map((n) => n.trim()).filter(Boolean);
+const parseMembers = (text: string): string[] => text.split(',').map((n) => n.trim()).filter(Boolean);
 /** Members were first saved as one comma-separated string; Firebase can also return a list with gaps as an object. */
 const readMembers = (v: unknown): string[] =>
   typeof v === 'string' ? parseMembers(v) : Object.values(v ?? {}).filter((n): n is string => !!n);
 
-const toDb = (s: State): DbState => ({ title: s.title, event: s.event, teams: toKeyed(s.teams), tasks: toKeyed(s.tasks), scores: s.scores });
+/** Lottery keys contain member names, and Firebase keys can't contain . # $ [ ] / (e.g. "Reshmi P.R"). */
+const encodeKey = (k: string) => encodeURIComponent(k).replace(/\./g, '%2E');
+const mapKeys = <T,>(o: Record<string, T> = {}, fn: (k: string) => string): Record<string, T> =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [fn(k), v]));
+
+const toDb = (s: State): DbState => ({
+  title: s.title, event: s.event, teams: toKeyed(s.teams), tasks: toKeyed(s.tasks), scores: s.scores,
+  lotteryPicks: mapKeys(s.lotteryPicks, encodeKey),
+});
 const fromDb = (d: DbState): State => ({
   title: d.title ?? seed.title,
   event: d.event ?? seed.event,
   teams: fromKeyed<Team>(d.teams).map((t) => ({ ...t, members: readMembers(t.members) })),
   tasks: fromKeyed<Task>(d.tasks),
   scores: d.scores ?? {},
+  lotteryPicks: mapKeys(d.lotteryPicks, decodeURIComponent),
 });
 
 /** Collects the smallest set of path writes that turns `a` into `b` (null deletes). */
