@@ -17,9 +17,6 @@ export function setGender(t: Team, name: string, g: Gender | undefined): void {
   if (g === 'female') t.female.push(name);
 }
 
-/** not marked -> male -> female -> not marked */
-export const nextGender = (g: Gender | undefined): Gender | undefined => (g === undefined ? 'male' : g === 'male' ? 'female' : undefined);
-
 /** Splits pasted text on commas and new lines. */
 export const parseNames = (text: string): string[] => text.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
 

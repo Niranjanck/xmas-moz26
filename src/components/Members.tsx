@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { uid, update, type State } from '../store';
-import { bulkMark, genderOf, nextGender, parseNames, setGender, type Gender } from '../gender';
+import { bulkMark, genderOf, parseNames, type Gender } from '../gender';
 import LotteryStage, { type StageGroup } from './LotteryStage';
 
 const key = (teamId: string, name: string) => `${teamId}::${name}`;
@@ -46,8 +46,6 @@ function TeamColumn({ team }: { team: State['teams'][number] }) {
       t.male = (t.male || []).filter((m) => m !== name);
       t.female = (t.female || []).filter((m) => m !== name);
     });
-  const cycleGender = (name: string) =>
-    update((d) => { const t = d.teams.find((x) => x.id === team.id); if (t) setGender(t, name, nextGender(genderOf(t, name))); });
   const counts = members.reduce((c, m) => { const g = genderOf(team, m); c[g ?? 'none']++; return c; }, { male: 0, female: 0, none: 0 });
 
   return (
@@ -64,15 +62,7 @@ function TeamColumn({ team }: { team: State['teams'][number] }) {
       </form>
       <div className="m-list">
         {[...members].sort(byName).map((m) => (
-          <RemoveChip key={m} label={`${m} from ${team.name}`} onConfirm={() => remove(m)}>
-            <span className="m-who">
-              <span className="m-name">{m}</span>
-              <button type="button" className={`m-gender ${genderOf(team, m) ?? ''}`} onClick={() => cycleGender(m)}
-                aria-label={`${m}: ${genderOf(team, m) ?? 'not marked'}. Click to change.`} title="Click to change: not marked, male, female">
-                {genderOf(team, m) === 'male' ? 'M' : genderOf(team, m) === 'female' ? 'F' : '–'}
-              </button>
-            </span>
-          </RemoveChip>
+          <RemoveChip key={m} label={`${m} from ${team.name}`} onConfirm={() => remove(m)}>{m}</RemoveChip>
         ))}
         {!members.length && <span className="sub">No members yet.</span>}
       </div>
