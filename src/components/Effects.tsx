@@ -16,6 +16,10 @@ export default function Effects({ snow, idleFade, behind }: { snow: boolean; idl
   const idleFadeRef = useRef(idleFade);
   idleFadeRef.current = idleFade;
 
+  // A page that doesn't idle-fade (e.g. navigating from Race back to Countdown) must never
+  // inherit a stuck "idle" state left over from a page that does.
+  useEffect(() => { if (!idleFade) document.body.classList.remove('idle-chrome'); }, [idleFade]);
+
   useEffect(() => {
     const c = cv.current!, x = c.getContext('2d')!, ring = cur.current!;
     let P: P[] = [], mx = -99, my = -99, cx = -99, cy = -99, lx = 0, ly = 0, raf = 0, idleTimer = 0;
@@ -36,7 +40,7 @@ export default function Effects({ snow, idleFade, behind }: { snow: boolean; idl
       if (!idleFadeRef.current) return;
       document.body.classList.remove('idle-chrome');
       clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => document.body.classList.add('idle-chrome'), IDLE_MS);
+      idleTimer = window.setTimeout(() => { if (idleFadeRef.current) document.body.classList.add('idle-chrome'); }, IDLE_MS);
     };
     const onMove = (e: MouseEvent) => {
       mx = e.clientX; my = e.clientY;

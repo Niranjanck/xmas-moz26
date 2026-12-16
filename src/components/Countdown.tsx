@@ -4,6 +4,7 @@ import { parseLocal } from '../ranking';
 import { setCountdownTarget } from '../three/world';
 import { createCity, type CityEngine } from '../three/cityEngine';
 import PillLink from './PillLink';
+import { audio, useAudioState } from '../audio';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -25,12 +26,15 @@ export default function Countdown({ state }: { state: State }) {
   const targetRef = useRef(target);
   targetRef.current = target;
   const now = useNow(1000);
+  const d = Math.max(0, target.getTime() - now);
+  const done = d <= 0;
 
   useEffect(() => {
     setCountdownTarget(() => targetRef.current);
     try {
-      engine.current = createCity(canvas.current!);
-      engine.current.start();
+      const e = createCity(canvas.current!);
+      engine.current = e;
+      e.start();
       setGl(true);
     } catch (e) {
       console.error('3D town could not start', e);
@@ -39,13 +43,48 @@ export default function Countdown({ state }: { state: State }) {
     return () => { engine.current?.dispose(); engine.current = null; };
   }, []);
 
+  // Sleigh bells: positional audio attached to the sleigh, replayed once per lap (see world.ts's onSleighLap).
+  // Sleigh travel: continuous positional whoosh for the click->arrival swoop and departure swoop.
+  // Both deferred until sound is actually enabled — getBuffer() is a no-op before that.
+  const { started } = useAudioState();
+  useEffect(() => {
+    if (!started || !engine.current) return;
+    const e = engine.current;
+    audio.getBuffer('sleigh-bells').then((buf) => { if (buf && engine.current === e) e.attachSleighBells(buf); });
+    audio.getBuffer('sleigh-travel').then((buf) => { if (buf && engine.current === e) e.attachSleighTravel(buf); });
+  }, [started]);
+
   useEffect(() => {
     document.body.classList.toggle('gl3d', gl === true);
     return () => document.body.classList.remove('gl3d');
   }, [gl]);
 
-  const d = Math.max(0, target.getTime() - now);
-  const done = d <= 0;
+  // A little ambient life: cloud-tree twinkle every 20-40s, and sleigh bells are handled above.
+  useEffect(() => {
+    let t = 0;
+    const schedule = () => {
+      t = window.setTimeout(() => { audio.playSfx('tree-twinkle', { volume: 0.4 }); schedule(); }, 20000 + Math.random() * 20000);
+    };
+    schedule();
+    return () => clearTimeout(t);
+  }, []);
+
+  // Last 10 seconds: a tick each second, a touch louder each time; a chime at zero.
+  const prevSecs = useRef<number | null>(null);
+  const prevDone = useRef(false);
+  useEffect(() => {
+    const secsLeft = Math.ceil(d / 1000);
+    if (!prevDone.current) {
+      if (secsLeft >= 1 && secsLeft <= 10 && prevSecs.current !== secsLeft) {
+        audio.playSfx('tick', { volume: 0.3 + (10 - secsLeft) * 0.05 });
+      }
+      if (done) audio.playSfx('final-bell', { volume: 1, minIntervalMs: 0 });
+    }
+    prevSecs.current = secsLeft;
+    prevDone.current = done;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, done]);
+
   const parts: [string, number][] = [
     ['Days', Math.floor(d / 864e5)],
     ['Hours', Math.floor(d / 36e5) % 24],

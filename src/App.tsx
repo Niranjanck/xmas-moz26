@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import Countdown from './components/Countdown';
 import Race from './components/Race';
 import Admin from './components/Admin';
 import AdminGate from './components/AdminGate';
 import Effects from './components/Effects';
+import AudioControls from './components/AudioControls';
+import { audio } from './audio';
 import { isAdminUnlocked, setAdminUnlocked } from './auth';
 
 type Page = 'countdown' | 'race' | 'admin';
@@ -42,6 +44,13 @@ export default function App() {
 
   useEffect(() => { document.title = page === 'admin' ? 'Control room · Christmas celebration' : 'Christmas celebration'; }, [page]);
 
+  const firstNav = useRef(true);
+  useEffect(() => {
+    audio.playMusic(page === 'race' ? 'race' : page === 'countdown' ? 'countdown' : null);
+    if (firstNav.current) { firstNav.current = false; return; }
+    audio.playSfx('nav');
+  }, [page]);
+
   return (
     <>
       {page === 'admin' && unlocked && (
@@ -56,6 +65,7 @@ export default function App() {
       {page === 'race' && <Race state={state} />}
       {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate onUnlock={() => { setAdminUnlocked(); setUnlocked(true); }} />)}
       <Effects snow={page === 'race'} idleFade={page === 'race'} behind={page === 'race'} />
+      <AudioControls />
     </>
   );
 }

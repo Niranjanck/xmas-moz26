@@ -61,6 +61,30 @@ VITE_MALPRACTICED_NAMES=Jane Doe,John Smith
 
 When set, clicking the sleigh plays a short reveal: the disqualified #1 is shown first and gets stamped "DISQUALIFIED", then a snowball splat wipes it away to reveal the first legitimate (non-listed) name underneath as "ACTUAL WINNER". With the list empty, the sleigh just shows the real #1 directly, no stamp or splat.
 
+## Audio
+
+The 🔊 icon in the corner doubles as the "enable sound" control — the first click unlocks audio (browsers block it before a real click) and starts background music, which then crossfades between the Countdown and Race screens; later clicks just mute/unmute. Mute and volume persist in the browser's `localStorage`. A music volume slider is in the Control room's Event card.
+
+`public/audio/` currently holds **placeholder sounds only** — simple tones and filtered noise synthesized by `scripts/gen-placeholder-audio.mjs` (`node scripts/gen-placeholder-audio.mjs` regenerates them), the same technique `src/sfx.ts` already uses elsewhere in this app. No real music or recorded effects are bundled, and no licence is owed on these placeholders. Replace them with your own licensed tracks/effects whenever you're ready — keep the same base filenames (the extension can change too, e.g. back to `.mp3`/`.ogg`, as long as you also update the paths in `src/audio.ts`'s `FILES` map):
+
+| File | Used for | Licence / source |
+| --- | --- | --- |
+| `music-countdown.wav` | Countdown screen music, loops | placeholder — synthesized, no licence needed |
+| `music-race.wav` | Race screen music, loops | placeholder — synthesized, no licence needed |
+| `ambience-wind.wav` | Quiet layer under the Countdown music | placeholder — synthesized, no licence needed |
+| `sfx-sleigh-bells.wav` | Positional audio on Santa's sleigh, loops while it flies across the background | placeholder — synthesized, no licence needed |
+| `sfx-sleigh-travel.wav` | Positional audio on the sleigh, loops from the click through the swoop in, and again on the swoop back out — distance alone (via THREE's panner) makes it quiet far away and loud up close | placeholder — synthesized, no licence needed |
+| `sfx-sleigh-brake.wav` | Plays once as the sleigh snaps into its parked spot, replacing the travel loop | placeholder — synthesized, no licence needed |
+| `sfx-tree-twinkle.wav` | Random ambient twinkle, every 20–40s | placeholder — synthesized, no licence needed |
+| `sfx-tick.wav` | Countdown's last 10 seconds | placeholder — synthesized, no licence needed |
+| `sfx-final-bell.wav` | Countdown reaching zero | placeholder — synthesized, no licence needed |
+| `sfx-points.wav` | A team's score changes (also a quiet confirmation in the Control room) | placeholder — synthesized, no licence needed |
+| `sfx-overtake.wav` | A team overtakes another on the Race screen | placeholder — synthesized, no licence needed |
+| `sfx-new-leader.wav` | The #1 team changes | placeholder — synthesized, no licence needed |
+| `sfx-nav.wav` | Switching screens | placeholder — synthesized, no licence needed |
+
+Real tracks should still be compressed, loop-friendly `.mp3` or `.ogg` where practical — files are fetched and decoded once on start, not reloaded per play.
+
 ## Put it online
 
 ```bash
@@ -76,12 +100,14 @@ src/
   App.tsx              screens, keyboard shortcuts
   store.ts             teams, tasks and scores; saved in the browser and shared between windows
   ranking.ts           ranks, vehicle rules, timings
+  audio.ts             music, ambience and sound-effect manager (see "Audio" above)
   seed.json            starting data (edit to change the default teams and tasks)
   components/
     Countdown.tsx      countdown screen
     Race.tsx           race screen and score table
     Admin.tsx          Control room
     Effects.tsx        cursor trail, click bursts, snowfall
+    AudioControls.tsx  sound icon: unlocks audio on first click, then mutes/unmutes
   three/
     world.ts           the 3D town: houses, tree, logo, kids, Santa, sky, cloud countdown
     models.ts          race vehicles, Santa's F1 car, koala

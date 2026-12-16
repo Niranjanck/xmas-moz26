@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent }
 import { resetToSeed, uid, update, type State } from '../store';
 import { KIND_LABEL, kinds, ranked, ranks, total } from '../ranking';
 import { burst } from './Effects';
+import { audio, useAudioState } from '../audio';
 
 const PALETTE = ['#ff3b5c', '#2fd18b', '#7fe9ff', '#ffd166', '#b98cff', '#ff7a59', '#ff6bd6', '#2f7bff', '#c9e88a', '#f4f7ff'];
 const PRESET_PTS = [1, 5, 10, -5];
@@ -49,6 +50,7 @@ export default function Admin({ state }: { state: State }) {
   const teamInput = useRef<HTMLInputElement>(null);
   const taskInput = useRef<HTMLInputElement>(null);
 
+  const { musicVolume } = useAudioState();
   const r = useMemo(() => ranked(state), [state]);
   const RK = ranks(r), K = kinds(r);
   const rankCounts = RK.reduce<Record<number, number>>((m, n) => { m[n] = (m[n] || 0) + 1; return m; }, {});
@@ -94,6 +96,7 @@ export default function Admin({ state }: { state: State }) {
     setActivity((a) => [{ id: uid('a'), teamId, teamName: tn, taskId, taskName: tk, pts: p, at: Date.now() }, ...a].slice(0, 10));
     setFlashId(teamId);
     showToast(`${p >= 0 ? '+' : ''}${p} → ${tn} · ${tk}`);
+    audio.playSfx('points', { volume: 0.12 }); // kept very quiet: the control room itself stays silent
   };
   const undoLast = () => {
     const last = activity[0];
@@ -246,6 +249,11 @@ export default function Admin({ state }: { state: State }) {
                 <label>Date and time<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
                 <button className="btn ghost">{eventSaved ? 'Saved ✓' : 'Update'}</button>
               </form>
+              <div className="field" style={{ marginTop: 14 }}>
+                <span className="flabel">Music volume <small className="sub">(the Control room itself stays silent)</small></span>
+                <input type="range" min={0} max={1} step={0.01} value={musicVolume}
+                  onChange={(e) => audio.setVolume('music', +e.target.value)} aria-label="Music volume" />
+              </div>
             </div>
           </details>
 

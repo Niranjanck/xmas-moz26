@@ -4,6 +4,7 @@ import { DURATION, KIND_LABEL, kinds, ranked, ranks } from '../ranking';
 import { createLanes, type LaneEngine } from '../three/laneEngine';
 import { IC, TI, veh } from '../icons';
 import PillLink from './PillLink';
+import { audio } from '../audio';
 
 /** Static SVG artwork from icons.ts (constant strings, no user data). */
 const Svg = ({ html, className }: { html: string; className?: string }) => (
@@ -37,14 +38,20 @@ export default function Race({ state }: { state: State }) {
   const laneRefs = useRef(new Map<string, HTMLDivElement>());
   const lastTop = useRef(new Map<string, number>());
   const lastIndex = useRef(new Map<string, number>());
+  const lastTotal = useRef(new Map<string, number>());
+  const lastLeaderId = useRef<string | undefined>(undefined);
   const [overtaken, setOvertaken] = useState<Set<string>>(new Set());
   useLayoutEffect(() => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const overtook: string[] = [];
+    let pointsChanged = false;
     r.forEach((t, i) => {
       const prevIdx = lastIndex.current.get(t.id);
       if (prevIdx != null && i < prevIdx) overtook.push(t.id);
       lastIndex.current.set(t.id, i);
+      const prevTotal = lastTotal.current.get(t.id);
+      if (prevTotal != null && prevTotal !== t.tot) pointsChanged = true;
+      lastTotal.current.set(t.id, t.tot);
       const el = laneRefs.current.get(t.id);
       if (!el) return;
       const top = el.getBoundingClientRect().top;
@@ -59,6 +66,16 @@ export default function Race({ state }: { state: State }) {
       }
       lastTop.current.set(t.id, top);
     });
+
+    const newLeaderId = r[0]?.id;
+    const leaderChanged = lastLeaderId.current !== undefined && lastLeaderId.current !== newLeaderId;
+    lastLeaderId.current = newLeaderId;
+
+    if (pointsChanged) audio.playSfx('points');
+    // Don't stack effects: a leader change takes priority over a plain overtake in the same tick.
+    if (leaderChanged) audio.playSfx('new-leader');
+    else if (overtook.length) audio.playSfx('overtake');
+
     if (overtook.length) {
       setOvertaken((prev) => new Set([...prev, ...overtook]));
       const id = setTimeout(() => setOvertaken((prev) => {
@@ -105,7 +122,7 @@ export default function Race({ state }: { state: State }) {
 
   return (
     <section className="page on" id="race" ref={root}>
-      <PillLink href="#countdown" label="Home" />
+      <PillLink href="#countdown" label="Home" clearHash />
       <div className="r-wrap">
         <div className="r-top">
           <div className="r-title">

@@ -3,6 +3,18 @@
 import { playStampWhoosh, playStampThud, playCannonBoom } from '../sfx';
 let getTarget: () => Date | null = () => null;
 export function setCountdownTarget(fn: () => Date | null) { getTarget = fn; }
+let sleighLapCb = () => {};
+let sleighHideCb = () => {};
+let sleighArrivedCb = () => {};
+let sleighDepartCb = () => {};
+/** Called once per lap, right as the sleigh becomes visible flying across the sky (for positional audio, not a separate timer). */
+export function onSleighLap(fn: () => void) { sleighLapCb = fn; }
+/** Called when the background flyby sound should stop: sleigh leaves view, or it breaks formation to come in for the reveal. */
+export function onSleighHidden(fn: () => void) { sleighHideCb = fn; }
+/** Called the instant the sleigh finishes its swoop and snaps into the parked/hover spot in front of the lens — the actual "it's here" moment, well after the click that started the arc. */
+export function onSleighArrived(fn: () => void) { sleighArrivedCb = fn; }
+/** Called the instant the parked sleigh is clicked again and sets off back into the sky. */
+export function onSleighDepart(fn: () => void) { sleighDepartCb = fn; }
 /*WORLD-START*/
 function makeWorld(T){
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -355,7 +367,7 @@ const santa=new T.Group();scene.add(santa);
  sleighNotice=()=>{if(rideMode==='fly')rideBusy=true};
  sleighCancel=()=>{rideBusy=false};
  sleighParked=()=>rideMode==='hover';
- sleighRelease=()=>{if(rideMode!=='hover')return;rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||.48;rideU=0;rideMode='away';rideBusy=false};
+ sleighRelease=()=>{if(rideMode!=='hover')return;rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||.48;rideU=0;rideMode='away';rideBusy=false;sleighDepartCb()};
  sleighReveal=(name,score,realName,realScore)=>{lastName=String(name||'');lastScore=+score||0;paintBanner(lastName,lastScore,realName,realScore);rideFrom.copy(santa.position);rideQ.copy(santa.quaternion);rideS0=santa.scale.x||1.15;
   rideHead.copy(flyHead);rideHead.y=0;if(rideHead.lengthSq()<1e-4)rideHead.set(1,0,0);else rideHead.normalize();
   const lead=16,lx=rideFrom.x+rideHead.x*lead,lz=rideFrom.z+rideHead.z*lead,TAU=Math.PI*2;
@@ -364,7 +376,7 @@ const santa=new T.Group();scene.add(santa);
   rideSpin=Math.sign(lz*rideHead.x-lx*rideHead.z)||1;
   let d=camA-rideAng0;if(rideSpin>0){d=((d%TAU)+TAU)%TAU;if(d<.7)d+=TAU}else{d=(((-d)%TAU)+TAU)%TAU;if(d<.7)d+=TAU;d=-d}
   rideDAng=d;rideFace.copy(rideHead);const leadT=lead/9,spiralT=3.2+Math.abs(d)/TAU*5.4;rideDur=leadT+spiralT;rideLeadU=leadT/rideDur;
-  rideU=0;rideS=0;rideMode='arc';rideBusy=false;santa.visible=true};
+  rideU=0;rideS=0;rideMode='arc';rideBusy=false;santa.visible=true;sleighHideCb()};
  const sil=new T.MeshBasicMaterial({color:0x030409,fog:false}),silL=new T.LineBasicMaterial({color:0x030409,fog:false});lead.nose.material.fog=false;
  const RIDE_R1=24,RIDE_Y1=8.6,RIDE_SC=0.48;
  function stopAt(out){out.copy(camera.position).addScaledVector(camera.getWorldDirection(_end),5.45);out.y-=0.9}
@@ -382,7 +394,7 @@ const santa=new T.Group();scene.add(santa);
    if(u<.14){_quat.copy(santa.quaternion);santa.quaternion.copy(rideQ).slerp(_quat,u/.14)}
    const rs=Math.min(1,rideS/.48),rse=rs*rs*(3-2*rs);
    santa.scale.setScalar(rideS0+(RIDE_SC-rideS0)*rse);
-   santa.rotateZ(Math.sin(Math.PI*Math.min(1,f))*.34*rideSpin);santa.visible=true;if(u>=1)rideMode='hover'}
+   santa.rotateZ(Math.sin(Math.PI*Math.min(1,f))*.34*rideSpin);santa.visible=true;if(u>=1){rideMode='hover';sleighArrivedCb()}}
   if(rideMode==='hover'){stopAt(_p);_p.y+=Math.sin(t*1.15)*.08;santa.position.copy(_p);
    const dx=camera.position.x,dz=camera.position.z,hl=Math.hypot(dx,dz)||1;rideFace.set(rideSpin*dz/hl,0,-rideSpin*dx/hl);
    _b.copy(santa.position).addScaledVector(rideFace,14);santa.lookAt(_b);
@@ -391,14 +403,14 @@ const santa=new T.Group();scene.add(santa);
    _p.copy(camera.position).addScaledVector(fw,78).addScaledVector(rt,x);_p.y=camera.position.y+78*Math.tan(MOON_EL)-18+Math.sin(p*Math.PI*2)*4+Math.sin(t*1.3)*.6;
    santa.position.lerpVectors(rideFrom,_p,u);tmp.copy(rt).multiplyScalar(k);santa.lookAt(santa.position.clone().add(tmp));
    if(u<1){_quat.copy(santa.quaternion);santa.quaternion.copy(rideQ).slerp(_quat,u)}
-   santa.scale.setScalar(rideS0+(1.15-rideS0)*u);santa.visible=true;if(rideU>=1)rideMode='fly'}
+   santa.scale.setScalar(rideS0+(1.15-rideS0)*u);santa.visible=true;if(rideU>=1){rideMode='fly';sleighLapCb()}}
   if(rideMode==='fly'){const x=(p*2-1)*95*k;
    prev.copy(santa.position);
    santa.position.copy(camera.position).addScaledVector(fw,78).addScaledVector(rt,x);santa.position.y=camera.position.y+78*Math.tan(MOON_EL)-18+Math.sin(p*Math.PI*2)*4+Math.sin(t*1.3)*.6;
    flyHead.copy(rt).multiplyScalar(k);
    tmp.copy(flyHead);santa.lookAt(santa.position.clone().add(tmp).add(new T.Vector3(0,Math.cos(p*Math.PI*2)*.12,0)));santa.rotateZ(Math.sin(t*(rideBusy?2.4:.9))*(rideBusy?.16:.06)*k);
    santa.scale.setScalar(rideBusy?1.15+Math.sin(t*8)*.05:1.15);
-   if(santa.visible!==(p>.02&&p<.98))santa.visible=p>.02&&p<.98}
+   const wasVisible=santa.visible,nowVisible=p>.02&&p<.98;if(wasVisible!==nowVisible){santa.visible=nowVisible;if(nowVisible)sleighLapCb();else sleighHideCb()}}
   for(const d of deer){const ph=t*(rideMode==='fly'?9:12)+d.g.position.z;d.legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+(i<2?0:Math.PI))*.9);d.g.position.y=.2+Math.sin(ph)*.12;d.head.rotation.x=Math.sin(ph)*.08}
   const flying=rideMode==='fly';
   lan.intensity=flying?60:0;lamp.material.emissiveIntensity=flying?8:0;lamp.visible=flying;
@@ -590,7 +602,7 @@ const CT={group:new T.Group(),pts:null,ok:false};
 const look=new T.Vector3(0,6.5,0);let mx=0,my=0,sx=0,sy=0;
 function camAt(t){sx+=(mx-sx)*.03;sy+=(my-sy)*.03;const a=t*.04+sx*.6+.6,r=30+Math.sin(t*.07)*1.8-sy*1.2,y=Math.max(4.5,8+Math.sin(t*.05)*1.6-sy*2);
  camera.position.set(Math.sin(a)*r+Math.sin(t*1.3)*.04,y+Math.sin(t*1.7)*.03,Math.cos(a)*r);look.set(Math.sin(t*.11)*1.5,12.5+Math.sin(t*.09)*1.2-sy*2,0);camera.lookAt(look);treeL.intensity=26+Math.sin(t*3)*2}
-return{scene,camera,envMats,CT,update(t,dt){camAt(t);for(const f of upd)f(t,dt)},mouse(x,y){mx=x;my=y},gust(){gust=1},sleighHit,sleighNotice,sleighReveal,sleighCancel,sleighParked,sleighRelease}}
+return{scene,camera,envMats,CT,santa,update(t,dt){camAt(t);for(const f of upd)f(t,dt)},mouse(x,y){mx=x;my=y},gust(){gust=1},sleighHit,sleighNotice,sleighReveal,sleighCancel,sleighParked,sleighRelease}}
 /*WORLD-END*/
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const typed: (T: typeof import('three')) => any = makeWorld;

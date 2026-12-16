@@ -5,13 +5,18 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { makeWorld } from './world';
+import { makeWorld, onSleighLap, onSleighHidden, onSleighArrived, onSleighDepart } from './world';
 import { fetchSleighWinners } from '../gameLeader';
+import { audio } from '../audio';
 
 export interface CityEngine {
   start(): void;
   stop(): void;
   dispose(): void;
+  /** Attaches sleigh-bells as positional audio on the sleigh: loops while it's flying across the sky in the background, pausing when it's out of view or breaking formation for the reveal. */
+  attachSleighBells(buffer: AudioBuffer): void;
+  /** Attaches the continuous travel whoosh as positional audio: plays from the click, through the swoop in (quiet far away, louder as it nears — THREE's panner handles that for free) and through the departure swoop back out, stopping once it's back in the background loop. */
+  attachSleighTravel(buffer: AudioBuffer): void;
 }
 
 /** The countdown's 3D Christmas Eve town: renderer, post-processing, camera and pointer play with the cloud digits. */
@@ -27,6 +32,22 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
   const W = makeWorld(THREE);
   const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   W.envMats.forEach((m: THREE.MeshStandardMaterial) => { m.envMap = env; m.envMapIntensity = 0.35; m.needsUpdate = true; });
+
+  // Sleigh bells: positional audio attached to the sleigh, so it pans/fades with its position.
+  // THREE.AudioListener runs on three.js's own AudioContext — a separate graph from audio.ts's
+  // master gain — so mute/volume have to be mirrored onto it explicitly, or they'd do nothing here.
+  const listener = new THREE.AudioListener();
+  W.camera.add(listener);
+  const syncListenerVolume = () => {
+    const s = audio.getSnapshot();
+    listener.setMasterVolume(s.muted ? 0 : s.sfxVolume);
+  };
+  syncListenerVolume();
+  const unsubAudio = audio.subscribe(syncListenerVolume);
+  let sleighBells: THREE.PositionalAudio | null = null;
+  // Continuous travel whoosh: same positional trick, but tuned for a steeper far/near falloff —
+  // quiet circling the sky, loud as it swoops in, so the volume itself tracks the motion.
+  let sleighTravel: THREE.PositionalAudio | null = null;
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(W.scene, W.camera));
@@ -75,10 +96,14 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
     fetching = true;
     canvas.classList.add('sleigh-hot');
     W.sleighNotice();
+    // Start the continuous travel sound right on the click itself — it's still far off in its
+    // background loop at this point, so it's naturally quiet (distance attenuation), and it's
+    // already running by the time the swoop-in actually starts.
+    if (sleighTravel && !sleighTravel.isPlaying) sleighTravel.play();
     fetchSleighWinners().then(({ fake, real }) => {
       if (fake) W.sleighReveal(fake.name, fake.score, real?.name, real?.score);
-      else W.sleighCancel();
-    }).catch(() => W.sleighCancel()).finally(() => { fetching = false; });
+      else { W.sleighCancel(); if (sleighTravel?.isPlaying) sleighTravel.pause(); }
+    }).catch(() => { W.sleighCancel(); if (sleighTravel?.isPlaying) sleighTravel.pause(); }).finally(() => { fetching = false; });
   };
   const onDown = (e: PointerEvent) => {
     const l = toLocal(e);
@@ -124,9 +149,42 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
     }
   };
 
+  onSleighLap(() => {
+    if (sleighBells && !sleighBells.isPlaying) sleighBells.play();
+    // Back in the steady background loop — the approach/departure travel sound has nothing left to do.
+    if (sleighTravel && sleighTravel.isPlaying) sleighTravel.pause();
+  });
+  onSleighHidden(() => { if (sleighBells && sleighBells.isPlaying) sleighBells.pause(); });
+  // The sleigh snapping into the parked spot: cut the travel whoosh and play a braking/skid stop,
+  // right as it actually arrives — the swoop-in itself can take several seconds after the click.
+  onSleighArrived(() => {
+    if (sleighTravel && sleighTravel.isPlaying) sleighTravel.pause();
+    audio.playSfx('sleigh-brake', { minIntervalMs: 0 });
+  });
+  // Clicked again while parked: it sets off, so the travel whoosh resumes for the departure swoop.
+  onSleighDepart(() => { if (sleighTravel && !sleighTravel.isPlaying) sleighTravel.play(); });
+
   return {
     start() { if (run) return; run = true; size(); last = performance.now(); raf = requestAnimationFrame(frame); },
     stop() { run = false; cancelAnimationFrame(raf); },
+    attachSleighBells(buffer: AudioBuffer) {
+      if (sleighBells) return;
+      sleighBells = new THREE.PositionalAudio(listener);
+      sleighBells.setBuffer(buffer);
+      sleighBells.setRefDistance(20);
+      sleighBells.setRolloffFactor(1.5);
+      sleighBells.setLoop(true);
+      W.santa.add(sleighBells);
+    },
+    attachSleighTravel(buffer: AudioBuffer) {
+      if (sleighTravel) return;
+      sleighTravel = new THREE.PositionalAudio(listener);
+      sleighTravel.setBuffer(buffer);
+      sleighTravel.setRefDistance(12);
+      sleighTravel.setRolloffFactor(2.4);
+      sleighTravel.setLoop(true);
+      W.santa.add(sleighTravel);
+    },
     dispose() {
       run = false; cancelAnimationFrame(raf);
       removeEventListener('resize', size);
@@ -135,6 +193,10 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onPMove);
       canvas.removeEventListener('pointerleave', onLeave);
+      sleighBells?.disconnect();
+      sleighTravel?.disconnect();
+      unsubAudio();
+      W.camera.remove(listener);
       composer.dispose();
       renderer.dispose();
     },
