@@ -3,6 +3,9 @@ import { uid, update, type State } from '../store';
 
 const key = (teamId: string, name: string) => `${teamId}::${name}`;
 
+/** A to Z, ignoring case and accents. Used only for display, so the stored order of each team is never changed. */
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+
 /** A confirm button: click once to arm, click again to confirm removal. */
 function RemoveChip({ label, onConfirm, children }: { label: string; onConfirm: () => void; children: React.ReactNode }) {
   const [armed, setArmed] = useState(false);
@@ -48,7 +51,7 @@ function TeamColumn({ team }: { team: State['teams'][number] }) {
         <button className="btn pri" disabled={!input.trim()}>Add</button>
       </form>
       <div className="m-list">
-        {members.map((m) => (
+        {[...members].sort(byName).map((m) => (
           <RemoveChip key={m} label={`${m} from ${team.name}`} onConfirm={() => remove(m)}>{m}</RemoveChip>
         ))}
         {!members.length && <span className="sub">No members yet.</span>}
@@ -124,7 +127,7 @@ function Lottery({ state, picked, setPicked, onClose }: {
       if (!map.has(p.teamId)) { map.set(p.teamId, { teamId: p.teamId, teamName: p.teamName, color: p.color, picks: [] }); order.push(p.teamId); }
       map.get(p.teamId)!.picks.push(p);
     }
-    return order.map((id) => map.get(id)!);
+    return order.map((id) => { const g = map.get(id)!; g.picks.sort((a, b) => byName(a.name, b.name)); return g; });
   }, [results]);
 
   return (
@@ -174,7 +177,8 @@ function LotteryHistory({ state, picked, onReset }: { state: State; picked: Reco
     teamId: t.id, teamName: t.name, color: t.color,
     picks: (t.members || [])
       .map((name) => ({ name, times: picked[key(t.id, name)] || 0 }))
-      .filter((m) => m.times > 0),
+      .filter((m) => m.times > 0)
+      .sort((a, b) => byName(a.name, b.name)),
   }));
   const total = byTeam.reduce((s, t) => s + t.picks.length, 0);
 

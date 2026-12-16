@@ -393,3 +393,6 @@ body.gl3d .cd-ui{padding-bottom:16px}
 .fr-field input:disabled{opacity:.5}
 /* narrow screens: keep the links clear of the sound button and let them wrap onto a second row */
 @media(max-width:600px){.pill-bar{top:14px;right:14px;left:84px;flex-wrap:wrap;justify-content:flex-end;gap:8px}}
+/* members: one name per line, A to Z */
+.m-list{flex-direction:column;flex-wrap:nowrap;align-content:stretch;gap:6px}
+.m-list .m-chip{width:100%;justify-content:space-between}
