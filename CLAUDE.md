@@ -16,15 +16,17 @@ No test suite, no lint config. `typecheck` is the only automated check — run i
 
 ## What this is
 
-Single-page React 18 + TypeScript + three.js app for an office Christmas party, built with Vite. Three full-screen "pages" selected by `location.hash` (`App.tsx`): `countdown`, `race`, `admin`. No router. Keyboard shortcuts switch pages on display screens (1/2/3, F for fullscreen) — see `App.tsx`'s `onKey` handler.
+Single-page React 18 + TypeScript + three.js app for an office Christmas party, built with Vite. Four full-screen "pages" selected by `location.hash` (`App.tsx`): `countdown`, `race`, `teams`, `admin`. No router. Keyboard shortcuts switch pages on display screens (1/2/3/4, F for fullscreen) — see `App.tsx`'s `onKey` handler.
 
-Intended usage is two browser windows on the same computer: one showing Countdown or Race on a projector, one as the Control room (`admin`) for entering scores. See README.md for party-operator instructions and the vehicle/ranking rules — don't duplicate that content here.
+Intended usage is two browser windows, on the same or different computers: one showing Countdown or Race on a projector, one as the Control room (`admin`) for entering scores. See README.md for party-operator instructions and the vehicle/ranking rules — don't duplicate that content here.
 
-## State and cross-window sync
+## State and sync (Firebase)
 
-`store.ts` is the entire data layer: one `State` object (title, event datetime, teams, tasks, scores) held in a module-level variable, persisted to `localStorage`, and broadcast to other same-origin tabs/windows via `BroadcastChannel` (with a `storage` event fallback). Components read it through `useStore()` (`useSyncExternalStore`). All writes go through `update((draft) => { ... })`, which mutates a `structuredClone`, persists, and notifies every listener — there is no other way to change state. `seed.json` is the default/reset data; `resetToSeed()` restores it.
+`store.ts` is the entire data layer: one `State` object (title, event datetime, teams, tasks, scores) mirrored live from `/party` in Firebase Realtime Database. Components read it through `useStore()`. Writes go through `update((draft) => { ... })`, which diffs the draft and writes only the changed paths, or `addPoints()`, which uses a server-side increment so simultaneous scorers don't overwrite each other. Writes are ignored until live data has loaded (`useSyncStatus().loaded`); the Control room stays hidden until then.
 
-Because sync works via localStorage + BroadcastChannel, it's single-origin, same-browser only — it does not sync across different computers or browsers.
+In the database, teams and tasks are objects keyed by id with an `order` field, not arrays. `localStorage` is only a startup/offline cache of the last state (audio settings also live there, per device). On an empty database, the first sign-in uploads that browser's data. `seed.json` is the default/reset data.
+
+`auth.ts` wraps Firebase email/password sign-in for the Control room. Hiding the UI is not the protection: `database.rules.json` is, allowing writes only for one UID. It must be pasted into the Firebase console by hand; there is no deploy step. Config comes from `VITE_FIREBASE_*` in `.env`.
 
 ## Scoring and ranking (`ranking.ts`)
 

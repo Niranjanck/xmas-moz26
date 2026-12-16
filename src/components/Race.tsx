@@ -122,7 +122,10 @@ export default function Race({ state }: { state: State }) {
 
   return (
     <section className="page on" id="race" ref={root}>
-      <PillLink href="#countdown" label="Home" clearHash />
+      <div className="pill-bar">
+        <PillLink href="#teams" label="Teams" />
+        <PillLink href="#countdown" label="Home" clearHash />
+      </div>
       <div className="r-wrap">
         <div className="r-top">
           <div className="r-title">

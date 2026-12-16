@@ -1,10 +1,11 @@
 # Christmas celebration
 
-A three-screen React app for the office Christmas party:
+A four-screen React app for the office Christmas party:
 
 - **Countdown**: a 3D Christmas Eve town with a cloud countdown in the sky, Santa's sleigh, kids playing in the snow and the company logo on the tree.
 - **Race**: the "Christmas Grand Prix" leaderboard. Each team's vehicle moves along its lane in proportion to its score, with a score table per task below.
-- **Control room**: add or delete teams and tasks, enter scores, and set the event title, date and time.
+- **Teams**: every team with its members.
+- **Control room**: add or delete teams and tasks, edit team members, enter scores, and set the event title, date and time.
 
 Built with React 18, TypeScript, Vite and three.js.
 
@@ -21,20 +22,30 @@ Then open the address it prints, usually http://localhost:5173.
 
 ## Using it at the party
 
-Open the app in two windows on the **same computer**:
+Open the app in two windows, on the same computer or on different ones:
 
 1. Put one window on the projector or TV, showing the **Countdown** or **Race** screen. Press **F** for full screen.
 2. Keep another window for the **Control room**.
 
-Score changes show up on the other window immediately. Everything is saved in the browser, so it's still there after a refresh or restart. Use the same browser on the same computer throughout.
+Score changes show up on the other window immediately. Everything is saved in a Firebase database, so every device shows the same scores.
 
-The display screens have no menu. Use the keyboard to switch:
+- The Control room asks for the email and password of the Firebase user. Anyone with the link can view the other screens.
+- If the internet drops, screens keep showing the last scores. Keep the Control room tab open: changes made offline are sent when the connection returns, but are lost if the tab is closed first.
+
+### Firebase setup
+
+The project is `xmas-moz26` on the free Spark plan. Its web config is in `.env` (not secret). `database.rules.json` is the copy of the security rules; after changing it, paste it into **Realtime Database → Rules** in the Firebase console and publish. To let a different user edit scores, replace the UID in those rules.
+
+On an empty database, the first Control room sign-in uploads that browser's existing data.
+
+The display screens have links in the top-right corner. You can also switch with the keyboard:
 
 | Key | Screen |
 | --- | --- |
 | 1 | Countdown |
 | 2 | Race |
 | 3 | Control room |
+| 4 | Teams |
 | F | Full screen on/off |
 
 The Control room has a menu at the top. **Reset data** at the bottom puts back the starting teams and scores; it asks "Sure?" first.
@@ -91,20 +102,23 @@ Real tracks should still be compressed, loop-friendly `.mp3` or `.ogg` where pra
 npm run build
 ```
 
-This creates a `dist` folder. Upload it to any static host (Netlify, Vercel, GitHub Pages, an internal web server). Each browser keeps its own copy of the scores.
+This creates a `dist` folder. Upload it to any static host (Netlify, Vercel, GitHub Pages, an internal web server). All copies share the same Firebase data.
 
 ## Project layout
 
 ```
 src/
   App.tsx              screens, keyboard shortcuts
-  store.ts             teams, tasks and scores; saved in the browser and shared between windows
+  store.ts             teams, tasks and scores; saved in Firebase and shared live between devices
+  firebase.ts          Firebase connection
+  auth.ts              Control room sign-in
   ranking.ts           ranks, vehicle rules, timings
   audio.ts             music, ambience and sound-effect manager (see "Audio" above)
   seed.json            starting data (edit to change the default teams and tasks)
   components/
     Countdown.tsx      countdown screen
     Race.tsx           race screen and score table
+    Teams.tsx          teams and their members
     Admin.tsx          Control room
     Effects.tsx        cursor trail, click bursts, snowfall
     AudioControls.tsx  sound icon: unlocks audio on first click, then mutes/unmutes

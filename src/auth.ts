@@ -1,16 +1,30 @@
-/**
- * SHA-256 hex of the Control room password. Generate it (never paste the plaintext password here):
- *   node -e "console.log(require('crypto').createHash('sha256').update(process.argv[1]).digest('hex'))" 'yourPassword'
- * then paste the printed hash below.
- */
-export const ADMIN_HASH = '29cd540b70ab7ec4be673cd0631db923a0becc7c91722c49b2b26ecf14f69241';
+import { useEffect, useState } from 'react';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut as fbSignOut } from 'firebase/auth';
+import { auth } from './firebase';
 
-export async function sha256Hex(s: string): Promise<string> {
-  const data = new TextEncoder().encode(s);
-  const buf = await crypto.subtle.digest('SHA-256', data);
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** undefined while Firebase restores an earlier sign-in, then whether someone is signed in. */
+export function useSignedIn(): boolean | undefined {
+  const [signedIn, setSignedIn] = useState<boolean | undefined>(undefined);
+  useEffect(() => onAuthStateChanged(auth, (u) => setSignedIn(!!u)), []);
+  return signedIn;
 }
 
-const UNLOCK_KEY = 'xmas-admin-unlocked-v1';
-export const isAdminUnlocked = () => sessionStorage.getItem(UNLOCK_KEY) === '1';
-export const setAdminUnlocked = () => sessionStorage.setItem(UNLOCK_KEY, '1');
+/** Signs in to the Control room. Resolves to an error message, or null on success. */
+export async function signIn(email: string, password: string): Promise<string | null> {
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    return null;
+  } catch (e) {
+    switch ((e as { code?: string }).code) {
+      case 'auth/network-request-failed': return 'No internet connection. Try again.';
+      case 'auth/too-many-requests': return 'Too many attempts. Wait a few minutes and try again.';
+      case 'auth/invalid-credential':
+      case 'auth/invalid-email':
+      case 'auth/user-not-found':
+      case 'auth/wrong-password': return 'Wrong email or password.';
+      default: return 'Could not sign in. Try again.';
+    }
+  }
+}
+
+export const signOut = () => fbSignOut(auth);

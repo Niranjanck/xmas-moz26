@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent } from 'react';
-import { resetToSeed, uid, update, type State } from '../store';
+import { addPoints as savePoints, parseMembers, resetToSeed, uid, update, useSyncStatus, type State } from '../store';
 import { KIND_LABEL, kinds, ranked, ranks, total } from '../ranking';
 import { burst } from './Effects';
 import { audio, useAudioState } from '../audio';
@@ -51,6 +51,7 @@ export default function Admin({ state }: { state: State }) {
   const taskInput = useRef<HTMLInputElement>(null);
 
   const { musicVolume } = useAudioState();
+  const { online, error } = useSyncStatus();
   const r = useMemo(() => ranked(state), [state]);
   const RK = ranks(r), K = kinds(r);
   const rankCounts = RK.reduce<Record<number, number>>((m, n) => { m[n] = (m[n] || 0) + 1; return m; }, {});
@@ -89,7 +90,7 @@ export default function Admin({ state }: { state: State }) {
     e.preventDefault();
     const p = parseInt(qPts, 10);
     if (!teamId || !taskId || isNaN(p)) return;
-    update((d) => { d.scores[teamId] = d.scores[teamId] || {}; d.scores[teamId][taskId] = (+d.scores[teamId][taskId] || 0) + p; });
+    savePoints(teamId, taskId, p);
     burst(innerWidth / 2, innerHeight / 2);
     const tn = state.teams.find((t) => t.id === teamId)?.name || '';
     const tk = state.tasks.find((k) => k.id === taskId)?.name || '';
@@ -101,7 +102,7 @@ export default function Admin({ state }: { state: State }) {
   const undoLast = () => {
     const last = activity[0];
     if (!last) return;
-    update((d) => { d.scores[last.teamId] = d.scores[last.teamId] || {}; d.scores[last.teamId][last.taskId] = (+d.scores[last.teamId][last.taskId] || 0) - last.pts; });
+    savePoints(last.teamId, last.taskId, -last.pts);
     setActivity((a) => a.slice(1));
     setFlashId(last.teamId);
     showToast(`Undid ${last.pts >= 0 ? '+' : ''}${last.pts} for ${last.teamName}.`);
@@ -221,6 +222,12 @@ export default function Admin({ state }: { state: State }) {
                 ))}
                 {!state.teams.length && <span className="sub">No teams yet. Add one above.</span>}
               </div>
+              {state.teams.map((t) => (
+                <label key={t.id} style={{ marginTop: 12 }}>{t.name} members (separate with commas)
+                  <textarea key={(t.members ?? []).join(', ')} rows={3} defaultValue={(t.members ?? []).join(', ')}
+                    onBlur={(e) => { const members = parseMembers(e.target.value); update((d) => { const x = d.teams.find((y) => y.id === t.id); if (x) x.members = members; }); }} />
+                </label>
+              ))}
             </div>
 
             <div className="card">
@@ -283,7 +290,9 @@ export default function Admin({ state }: { state: State }) {
         </div>
       </div>
       <div className="bar">
-        <span className="st">Changes save automatically.</span>
+        <span className={error || !online ? 'st err' : 'st'} role="status">
+          {error ?? (online ? 'Changes save automatically.' : 'Offline. Keep this tab open: changes will be sent when the connection is back.')}
+        </span>
         <a className="sound-credits" href="/audio/CREDITS.md" target="_blank" rel="noreferrer">Sound credits</a>
       </div>
     </section>

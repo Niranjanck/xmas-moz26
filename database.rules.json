@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "party": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'XUOxghBnd3RHYjEDVwA5DfQsCp93'"
+    }
+  }
+}

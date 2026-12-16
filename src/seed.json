@@ -3,24 +3,88 @@
   "event": "2026-12-17T10:00",
   "teams": [
     {
-      "id": "ta",
-      "name": "Reindeer Rockets",
-      "color": "#ff3b5c"
+      "id": "t1",
+      "name": "Team 1",
+      "color": "#ff3b5c",
+      "members": [
+        "Mujeebu Rahman",
+        "Rahul Krishna R",
+        "Rahul Ramkumar",
+        "Sandra Sunny",
+        "Azhar P",
+        "Sarath E",
+        "Jithu S",
+        "Chinthu RS",
+        "Sanjai Valsan",
+        "Silpa M P",
+        "Aarsha T K",
+        "Benjamin Koshy",
+        "Shreya",
+        "Vishnuprasad V"
+      ]
     },
     {
-      "id": "tc",
-      "name": "Snow Ninjas",
-      "color": "#7fe9ff"
+      "id": "t2",
+      "name": "Team 2",
+      "color": "#2fd18b",
+      "members": [
+        "Tobin Thankachan",
+        "Nihal Hashim S",
+        "Reshmi P.R",
+        "Devanandana S",
+        "Abhijith KM",
+        "Anjaly Rose",
+        "Adhish S",
+        "Adhila",
+        "M S Navaneetha",
+        "Ammukutty Pradeep",
+        "Sahala",
+        "Thasny Kabir",
+        "Amal Zachariah Mathew",
+        "Deethul K"
+      ]
     },
     {
-      "id": "tmxheupywrhbv",
-      "name": "test 1",
-      "color": "#3dffab"
+      "id": "t3",
+      "name": "Team 3",
+      "color": "#7fe9ff",
+      "members": [
+        "Waseem Ashraf",
+        "Aparna P Raj",
+        "Sinan TP",
+        "Rajesh C",
+        "Ancia Victor",
+        "Ashish",
+        "Sreerag",
+        "Muhammed Sajle CP",
+        "Sidharth Sunil",
+        "Muhsin Moosa",
+        "Nafid P",
+        "Achyuth Pradeep",
+        "Subinraj T",
+        "Muhaimin"
+      ]
     },
     {
-      "id": "tmxhev0j8gq9s",
-      "name": "tesr 2",
-      "color": "#e2bc65"
+      "id": "t4",
+      "name": "Team 4",
+      "color": "#ffd166",
+      "members": [
+        "Rhea Shanto Vadakkel",
+        "Ansila CP",
+        "Amaljith A A",
+        "Pranav K",
+        "Abhiram RG",
+        "Sarath GP",
+        "Anliya",
+        "Jibin P K",
+        "Nidha C",
+        "Safwana",
+        "Litto Dennis",
+        "Deepak S N",
+        "Aleesha Unni Thomas",
+        "Sachin Krishna"
+      ]
     }
   ],
   "tasks": [
@@ -37,22 +101,5 @@
       "name": "Tree decorating"
     }
   ],
-  "scores": {
-    "ta": {
-      "k1": 0,
-      "k2": 65,
-      "k3": 0
-    },
-    "tc": {
-      "k1": 0,
-      "k2": 55,
-      "k3": 0
-    },
-    "tmxheupywrhbv": {
-      "k2": 60
-    },
-    "tmxhev0j8gq9s": {
-      "k2": 50
-    }
-  }
+  "scores": {}
 }

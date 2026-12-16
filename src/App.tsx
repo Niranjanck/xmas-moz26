@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from './store';
+import { useStore, useSyncStatus } from './store';
 import Countdown from './components/Countdown';
 import Race from './components/Race';
+import Teams from './components/Teams';
 import Admin from './components/Admin';
 import AdminGate from './components/AdminGate';
 import Effects from './components/Effects';
 import AudioControls from './components/AudioControls';
 import { audio } from './audio';
-import { isAdminUnlocked, setAdminUnlocked } from './auth';
+import { signOut, useSignedIn } from './auth';
 
-type Page = 'countdown' | 'race' | 'admin';
-const PAGES: Page[] = ['countdown', 'race', 'admin'];
+type Page = 'countdown' | 'race' | 'teams' | 'admin';
+const PAGES: Page[] = ['countdown', 'race', 'teams', 'admin'];
 const fromHash = (): Page => {
   const h = location.hash.slice(1) as Page;
   return PAGES.includes(h) ? h : 'countdown';
@@ -26,14 +27,16 @@ function toggleFullscreen() {
 export default function App() {
   const state = useStore();
   const [page, setPage] = useState<Page>(fromHash);
-  const [unlocked, setUnlocked] = useState(isAdminUnlocked);
+  const { loaded } = useSyncStatus();
+  const signedIn = useSignedIn();
+  const unlocked = signedIn && loaded;
 
   useEffect(() => {
     const onHash = () => setPage(fromHash());
-    // Display screens have no menu: 1 = countdown, 2 = race, 3 = control room, F = full screen.
+    // Display screens have no menu: 1 = countdown, 2 = race, 3 = control room, 4 = teams, F = full screen.
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as Element)?.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
-      const p = ({ '1': 'countdown', '2': 'race', '3': 'admin' } as Record<string, Page>)[e.key];
+      const p = ({ '1': 'countdown', '2': 'race', '3': 'admin', '4': 'teams' } as Record<string, Page>)[e.key];
       if (p) location.hash = p;
       else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     };
@@ -57,13 +60,16 @@ export default function App() {
         <nav aria-label="Screens">
           <a href="#countdown">Countdown</a>
           <a href="#race">Race</a>
+          <a href="#teams">Teams</a>
           <a href="#admin" className="on">Control room</a>
           <button type="button" onClick={toggleFullscreen}>Present</button>
+          <button type="button" onClick={signOut}>Sign out</button>
         </nav>
       )}
       {page === 'countdown' && <Countdown state={state} />}
       {page === 'race' && <Race state={state} />}
-      {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate onUnlock={() => { setAdminUnlocked(); setUnlocked(true); }} />)}
+      {page === 'teams' && <Teams state={state} />}
+      {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate signedIn={signedIn} />)}
       <Effects snow={page === 'race'} idleFade={page === 'race'} behind={page === 'race'} />
       <AudioControls />
     </>

@@ -104,7 +104,10 @@ export default function Countdown({ state }: { state: State }) {
     <section className="page on" id="countdown">
       <canvas id="city" ref={canvas} aria-hidden="true" />
       {gl === false && <div className="nogl" />}
-      <PillLink href="#race" label="Team score" />
+      <div className="pill-bar">
+        <PillLink href="#teams" label="Teams" />
+        <PillLink href="#race" label="Team score" />
+      </div>
       <div className="cd-ui">
         <div className="cd-top"><h1 className="sr">{state.title || 'Christmas Celebration'}</h1></div>
         <div>

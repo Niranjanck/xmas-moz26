@@ -10,7 +10,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
 @media (hover:hover) and (pointer:fine){body.fx,body.fx button,body.fx a{cursor:none}}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 .page{display:none;min-height:100vh}.page.on{display:block}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:60}
 #fx.behind{z-index:-1}
@@ -21,7 +21,7 @@ body.idle-chrome #cur,body.idle-chrome .pill-link{opacity:0;pointer-events:none}
 nav{position:fixed;top:14px;right:14px;z-index:50;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding:6px;border-radius:999px;background:rgba(7,11,30,.6);backdrop-filter:blur(10px);border:1px solid var(--line)}
 nav a,nav button{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;background:none;border:0}
 nav a.on{background:linear-gradient(135deg,var(--red),#ff7a59);color:#fff;box-shadow:0 0 18px rgba(255,59,92,.5)}
-nav a:focus-visible,nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+nav a:focus-visible,nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 /* ---------- countdown ---------- */
 #countdown{position:relative;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#1a2a66 0%,#0b1630 55%,#050818 100%)}
 #city{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -139,7 +139,7 @@ tr.top td{background:rgba(255,209,102,.08)}
 .card h3{margin:0 0 4px;font-size:20px}.card .sub{margin:0 0 14px;color:var(--mute);font-size:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 label{display:grid;gap:4px;font-size:14px;color:var(--mute);flex:1 1 160px}
-input,select{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#0a1130;font-size:16px;width:100%}
+input,select,textarea{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#0a1130;font-size:16px;width:100%}
 input[type=color]{padding:4px;width:56px;flex:none}
 .btn{min-height:44px;padding:0 18px;border-radius:12px;border:0;font-weight:700;background:#25306a;color:#fff;white-space:nowrap}
 .btn.pri{background:linear-gradient(135deg,var(--red),#ff7a59)}
@@ -285,3 +285,18 @@ body.gl3d .cd-ui{padding-bottom:16px}
 /* a brief highlight when a team overtakes another; skipped under prefers-reduced-motion globally above */
 .lane.overtake .who{animation:overtake .7s ease-out}
 @keyframes overtake{0%{box-shadow:0 0 0 3px #fff,0 0 34px rgba(255,255,255,.7)}100%{box-shadow:none}}
+
+/* ---------- links between display screens ---------- */
+.pill-bar{position:fixed;top:24px;right:24px;z-index:10;display:flex;gap:10px}
+.pill-bar .pill-link{position:relative;top:auto;right:auto}
+@media(max-width:600px){.pill-bar{right:12px;gap:6px}.pill-bar .pill-link{padding:10px 13px;font-size:11px}}
+
+/* ---------- teams ---------- */
+#teams{background:radial-gradient(900px 500px at 85% 8%,rgba(123,77,255,.3),transparent 60%),linear-gradient(180deg,#0d1030,#070b1e);padding:84px max(4vw,14px) 48px}
+#teams h2{margin:0 0 24px;font:900 clamp(30px,4vw,56px)/1.1 Orbitron,sans-serif}
+.tm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:20px;align-items:start}
+.tm-card{border-radius:20px;background:var(--glass);border:1px solid var(--line);border-top:5px solid var(--tc);padding:20px}
+.tm-card h3{margin:0;font-size:clamp(22px,2vw,30px);line-height:1.2;overflow-wrap:anywhere}
+.tm-card p{margin:4px 0 12px;color:var(--mute);font-size:14px}
+.tm-card ul{list-style:none;margin:0;padding:0;font-size:clamp(16px,1.3vw,21px)}
+.tm-card li{padding:6px 0;border-top:1px solid rgba(255,255,255,.08);overflow-wrap:anywhere}
