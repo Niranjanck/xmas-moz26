@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { uid, update, type State } from '../store';
+import LotteryStage, { type StageGroup } from './LotteryStage';
 
 const key = (teamId: string, name: string) => `${teamId}::${name}`;
 
@@ -79,6 +80,8 @@ function Lottery({ state, picked, setPicked, onClose }: {
   const [exclude, setExclude] = useState(true);
   const [results, setResults] = useState<Pick[] | null>(null);
   const [note, setNote] = useState('');
+  // a draw waiting to be shown on the stage; it only counts (results + history) once the reels have all landed
+  const [stage, setStage] = useState<{ picks: Pick[]; note: string; groups: StageGroup[] } | null>(null);
 
   const teamPools = useMemo(() => state.teams
     .filter((t) => scope === 'all' || t.id === scope)
@@ -112,11 +115,26 @@ function Lottery({ state, picked, setPicked, onClose }: {
       picks.push(...teamPicks.map((p) => ({ ...p, alreadySelected: pickedBefore[p.key] > 0 })));
     }
     if (!picks.length) return;
-    setResults(picks);
-    setPicked((prev) => { const next = { ...prev }; picks.forEach((p) => { next[p.key] = (next[p.key] || 0) + 1; }); return next; });
-    setNote(!short.length ? ''
+    const drawNote = !short.length ? ''
       : perTeam ? `Drew all available where short: ${short.map((s) => `${s.teamName} (${s.have})`).join(', ')}.`
-      : `Only ${short[0].have} member${short[0].have === 1 ? '' : 's'} available in this scope — drew all of them.`);
+      : `Only ${short[0].have} member${short[0].have === 1 ? '' : 's'} available in this scope — drew all of them.`;
+    const groups: StageGroup[] = teamPools
+      .map((t) => ({
+        teamId: t.teamId, teamName: t.teamName, color: picks.find((p) => p.teamId === t.teamId)?.color || '#7fe9ff',
+        pool: t.members.map((m) => m.name),
+        winners: picks.filter((p) => p.teamId === t.teamId).sort((a, b) => byName(a.name, b.name)).map((p) => ({ key: p.key, name: p.name, alreadySelected: p.alreadySelected })),
+      }))
+      .filter((g) => g.winners.length);
+    setResults(null);
+    setNote('');
+    setStage({ picks, note: drawNote, groups });
+  };
+
+  /** The reels have all landed: now the draw counts. */
+  const commit = (s: { picks: Pick[]; note: string }) => {
+    setResults(s.picks);
+    setPicked((prev) => { const next = { ...prev }; s.picks.forEach((p) => { next[p.key] = (next[p.key] || 0) + 1; }); return next; });
+    setNote(s.note);
   };
 
   const resultsByTeam = useMemo(() => {
@@ -147,6 +165,14 @@ function Lottery({ state, picked, setPicked, onClose }: {
       </div>
       {note && <p className="err" style={{ color: 'var(--gold)' }}>{note}</p>}
       <p className="sub">{pickedInScope} member{pickedInScope === 1 ? '' : 's'} picked so far out of {poolTotal} in this scope.</p>
+      {stage && (
+        <LotteryStage
+          groups={stage.groups}
+          onFinish={() => commit(stage)}
+          onClose={() => setStage(null)}
+          onAgain={() => { setStage(null); setTimeout(draw, 0); }}
+        />
+      )}
       {results && (
         <div className="m-lotto-results">
           {resultsByTeam.map((g) => (
