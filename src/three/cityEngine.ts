@@ -150,7 +150,12 @@ export function createCity(canvas: HTMLCanvasElement): CityEngine {
   };
 
   onSleighLap(() => {
-    if (sleighBells && !sleighBells.isPlaying) sleighBells.play();
+    if (sleighBells && !sleighBells.isPlaying) {
+      // A little variation each time the loop restarts, so repeated laps don't sound identical.
+      sleighBells.setPlaybackRate(1 + (Math.random() * 2 - 1) * 0.05);
+      sleighBells.setVolume(1 + (Math.random() * 2 - 1) * 0.1);
+      sleighBells.play();
+    }
     // Back in the steady background loop — the approach/departure travel sound has nothing left to do.
     if (sleighTravel && sleighTravel.isPlaying) sleighTravel.pause();
   });

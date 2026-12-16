@@ -71,10 +71,10 @@ export default function Race({ state }: { state: State }) {
     const leaderChanged = lastLeaderId.current !== undefined && lastLeaderId.current !== newLeaderId;
     lastLeaderId.current = newLeaderId;
 
-    if (pointsChanged) audio.playSfx('points');
+    if (pointsChanged) audio.playSfx('points', { vary: true });
     // Don't stack effects: a leader change takes priority over a plain overtake in the same tick.
     if (leaderChanged) audio.playSfx('new-leader');
-    else if (overtook.length) audio.playSfx('overtake');
+    else if (overtook.length) audio.playSfx('overtake', { vary: true });
 
     if (overtook.length) {
       setOvertaken((prev) => new Set([...prev, ...overtook]));

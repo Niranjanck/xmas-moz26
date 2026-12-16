@@ -271,7 +271,7 @@ function genMusicRace() {
   return buf;
 }
 
-const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'audio');
+const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'audio', 'placeholders');
 const files = {
   'music-countdown.wav': genMusicCountdown(),
   'music-race.wav': genMusicRace(),

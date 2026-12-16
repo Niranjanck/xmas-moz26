@@ -284,6 +284,7 @@ export default function Admin({ state }: { state: State }) {
       </div>
       <div className="bar">
         <span className="st">Changes save automatically.</span>
+        <a className="sound-credits" href="/audio/CREDITS.md" target="_blank" rel="noreferrer">Sound credits</a>
       </div>
     </section>
   );

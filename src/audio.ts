@@ -10,23 +10,27 @@ export type SfxId =
   | 'sleigh-bells' | 'sleigh-travel' | 'sleigh-brake' | 'tree-twinkle' | 'tick' | 'final-bell'
   | 'points' | 'overtake' | 'new-leader' | 'nav';
 
-// Placeholder sounds are synthesized .wav (see scripts/gen-placeholder-audio.mjs). Swap in real licensed
-// .mp3/.ogg tracks when you have them — just overwrite these paths' extensions too if you do.
+// Real licensed recordings (see public/audio/CREDITS.md). If one of these is ever removed —
+// to swap in your own replacement, or just missing — load() below falls back to the synthesized
+// placeholder .wav of the same name in public/audio/placeholders/ (scripts/gen-placeholder-audio.mjs).
 const FILES: Record<string, string> = {
-  'music-countdown': '/audio/music-countdown.wav',
-  'music-race': '/audio/music-race.wav',
-  'ambience-wind': '/audio/ambience-wind.wav',
-  'sfx-sleigh-bells': '/audio/sfx-sleigh-bells.wav',
-  'sfx-sleigh-travel': '/audio/sfx-sleigh-travel.wav',
-  'sfx-sleigh-brake': '/audio/sfx-sleigh-brake.wav',
-  'sfx-tree-twinkle': '/audio/sfx-tree-twinkle.wav',
-  'sfx-tick': '/audio/sfx-tick.wav',
-  'sfx-final-bell': '/audio/sfx-final-bell.wav',
-  'sfx-points': '/audio/sfx-points.wav',
-  'sfx-overtake': '/audio/sfx-overtake.wav',
-  'sfx-new-leader': '/audio/sfx-new-leader.wav',
-  'sfx-nav': '/audio/sfx-nav.wav',
+  'music-countdown': '/audio/music-countdown.mp3',
+  'music-race': '/audio/music-race.mp3',
+  'ambience-wind': '/audio/ambience-wind.mp3',
+  'sfx-sleigh-bells': '/audio/sfx-sleigh-bells.mp3',
+  'sfx-sleigh-travel': '/audio/sfx-sleigh-travel.mp3',
+  'sfx-sleigh-brake': '/audio/sfx-sleigh-brake.mp3',
+  'sfx-tree-twinkle': '/audio/sfx-tree-twinkle.mp3',
+  'sfx-tick': '/audio/sfx-tick.mp3',
+  'sfx-final-bell': '/audio/sfx-final-bell.mp3',
+  'sfx-points': '/audio/sfx-points.mp3',
+  'sfx-overtake': '/audio/sfx-overtake.mp3',
+  'sfx-new-leader': '/audio/sfx-new-leader.mp3',
+  'sfx-nav': '/audio/sfx-nav.mp3',
 };
+const FALLBACK_FILES: Record<string, string> = Object.fromEntries(
+  Object.keys(FILES).map((key) => [key, `/audio/placeholders/${key}.wav`]),
+);
 const MUSIC_FILE: Record<MusicId, string> = { countdown: 'music-countdown', race: 'music-race' };
 const SFX_FILE: Record<SfxId, string> = {
   'sleigh-bells': 'sfx-sleigh-bells', 'sleigh-travel': 'sfx-sleigh-travel', 'sleigh-brake': 'sfx-sleigh-brake',
@@ -38,6 +42,25 @@ const SFX_FILE: Record<SfxId, string> = {
 const STORE_KEY = 'xmas-audio-v1';
 type Settings = { muted: boolean; musicVolume: number; sfxVolume: number };
 const DEFAULTS: Settings = { muted: false, musicVolume: 0.28, sfxVolume: 0.6 };
+
+// A light convolution reverb on the effects bus, so they feel like they're sitting in the snowy
+// scene rather than pasted flat on top of it. One config value each — flip REVERB_ENABLED off, or
+// turn REVERB_MIX down, if it ever feels like too much.
+const REVERB_ENABLED = true;
+const REVERB_MIX = 0.16;
+
+/** A short, soft-decaying noise burst shaped into an impulse response — a small synthesized "room", not a sample. */
+function makeReverbImpulse(ctx: AudioContext, duration = 1.4, decay = 2.6): AudioBuffer {
+  const length = Math.round(ctx.sampleRate * duration);
+  const buf = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+  }
+  return buf;
+}
 
 function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE_KEY) || '{}') }; }
@@ -55,6 +78,7 @@ class AudioManager {
   private musicGainB!: GainNode;
   private ambienceGain!: GainNode;
   private sfxGain!: GainNode;
+  private reverbGain?: GainNode;
   private musicSrc: { a?: AudioBufferSourceNode; b?: AudioBufferSourceNode; active: 'a' | 'b' } = { active: 'a' };
   private ambienceSrc?: AudioBufferSourceNode;
   private currentMusic: MusicId | null = null;
@@ -95,6 +119,13 @@ class AudioManager {
     this.musicGainB.connect(this.master);
     this.ambienceGain.connect(this.master);
     this.sfxGain.connect(this.master);
+    if (REVERB_ENABLED) {
+      const convolver = ctx.createConvolver();
+      convolver.buffer = makeReverbImpulse(ctx);
+      this.reverbGain = ctx.createGain();
+      this.reverbGain.gain.value = REVERB_MIX;
+      this.sfxGain.connect(convolver).connect(this.reverbGain).connect(this.master);
+    }
     this.master.connect(ctx.destination);
     this.master.gain.value = this.settings.muted ? 0 : 1;
     this.sfxGain.gain.value = this.settings.sfxVolume;
@@ -168,24 +199,35 @@ class AudioManager {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(this.settings)); } catch { /* storage unavailable */ }
   }
 
+  private async fetchAndDecode(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.arrayBuffer();
+    return ctx.decodeAudioData(data);
+  }
+
   private async load(key: string): Promise<AudioBuffer | null> {
     if (this.buffers.has(key)) return this.buffers.get(key)!;
     const existing = this.loading.get(key);
     if (existing) return existing;
     const url = FILES[key];
     const promise = (async () => {
+      const ctx = this.ensureCtx();
       try {
-        const ctx = this.ensureCtx();
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.arrayBuffer();
-        const buf = await ctx.decodeAudioData(data);
+        const buf = await this.fetchAndDecode(ctx, url);
         this.buffers.set(key, buf);
         return buf;
       } catch (err) {
-        console.warn(`[audio] missing or unplayable file, skipping: ${url}`, err);
-        this.buffers.set(key, null);
-        return null;
+        console.warn(`[audio] missing or unplayable file, falling back to placeholder: ${url}`, err);
+        try {
+          const buf = await this.fetchAndDecode(ctx, FALLBACK_FILES[key]);
+          this.buffers.set(key, buf);
+          return buf;
+        } catch (fallbackErr) {
+          console.warn(`[audio] placeholder also missing or unplayable, skipping: ${FALLBACK_FILES[key]}`, fallbackErr);
+          this.buffers.set(key, null);
+          return null;
+        }
       }
     })();
     this.loading.set(key, promise);
@@ -255,8 +297,12 @@ class AudioManager {
     setTimeout(() => { try { s.stop(); } catch { /* already stopped */ } }, FADE * 1000 + 60);
   }
 
-  /** One-shot effect. Debounced per id (default 500ms) so rapid changes don't produce a wall of sound. */
-  async playSfx(id: SfxId, opts: { volume?: number; minIntervalMs?: number } = {}) {
+  /**
+   * One-shot effect. Debounced per id (default 500ms) so rapid changes don't produce a wall of sound.
+   * `vary` nudges playback rate ±5% and volume ±10% per play — for sounds that repeat often (points,
+   * ticks, overtakes, tree-twinkle), so they don't sound like the exact same recording looping.
+   */
+  async playSfx(id: SfxId, opts: { volume?: number; minIntervalMs?: number; vary?: boolean } = {}) {
     if (!this.snapshot.started) return;
     const minGap = opts.minIntervalMs ?? 500;
     const now = performance.now();
@@ -268,10 +314,35 @@ class AudioManager {
     if (!buf) return;
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    if (opts.vary) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.05;
     const gain = ctx.createGain();
-    gain.gain.value = opts.volume ?? 1;
+    const baseVolume = opts.volume ?? 1;
+    gain.gain.value = opts.vary ? baseVolume * (1 + (Math.random() * 2 - 1) * 0.1) : baseVolume;
     src.connect(gain).connect(this.sfxGain);
     src.start();
+  }
+
+  /** Last 10 seconds of the countdown: a gentle lift in music volume, easing back once it's over. */
+  setCountdownSwell(active: boolean) {
+    if (!this.ctx) return;
+    const activeGain = this.musicSrc.active === 'a' ? this.musicGainA : this.musicGainB;
+    const target = this.settings.musicVolume * (active ? 1.3 : 1);
+    activeGain.gain.cancelScheduledValues(this.ctx.currentTime);
+    activeGain.gain.setValueAtTime(activeGain.gain.value, this.ctx.currentTime);
+    activeGain.gain.linearRampToValueAtTime(target, this.ctx.currentTime + 1);
+  }
+
+  /** Countdown hits zero: duck the music briefly so sfx-final-bell has room, then bring it back up. */
+  duckForFinalBell(duckMs = 300, holdMs = 1200, restoreMs = 1500) {
+    if (!this.ctx) return;
+    const activeGain = this.musicSrc.active === 'a' ? this.musicGainA : this.musicGainB;
+    const t = this.ctx.currentTime;
+    const base = this.settings.musicVolume;
+    activeGain.gain.cancelScheduledValues(t);
+    activeGain.gain.setValueAtTime(activeGain.gain.value, t);
+    activeGain.gain.linearRampToValueAtTime(base * 0.25, t + duckMs / 1000);
+    activeGain.gain.setValueAtTime(base * 0.25, t + (duckMs + holdMs) / 1000);
+    activeGain.gain.linearRampToValueAtTime(base, t + (duckMs + holdMs + restoreMs) / 1000);
   }
 }
 

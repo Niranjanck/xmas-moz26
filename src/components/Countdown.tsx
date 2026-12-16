@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { State } from '../store';
 import { parseLocal } from '../ranking';
-import { setCountdownTarget } from '../three/world';
+import { setCountdownTarget, triggerTreeFlash } from '../three/world';
 import { createCity, type CityEngine } from '../three/cityEngine';
 import PillLink from './PillLink';
 import { audio, useAudioState } from '../audio';
@@ -59,26 +59,34 @@ export default function Countdown({ state }: { state: State }) {
     return () => document.body.classList.remove('gl3d');
   }, [gl]);
 
-  // A little ambient life: cloud-tree twinkle every 20-40s, and sleigh bells are handled above.
+  // A little ambient life: cloud-tree twinkle every 20-40s, paired with a matching light flash on
+  // the tree itself (world.ts's triggerTreeFlash). Sleigh bells are handled above.
   useEffect(() => {
     let t = 0;
     const schedule = () => {
-      t = window.setTimeout(() => { audio.playSfx('tree-twinkle', { volume: 0.4 }); schedule(); }, 20000 + Math.random() * 20000);
+      t = window.setTimeout(() => {
+        audio.playSfx('tree-twinkle', { volume: 0.4, vary: true });
+        triggerTreeFlash();
+        schedule();
+      }, 20000 + Math.random() * 20000);
     };
     schedule();
     return () => clearTimeout(t);
   }, []);
 
-  // Last 10 seconds: a tick each second, a touch louder each time; a chime at zero.
+  // Last 10 seconds: the music swells a little, a tick each second a touch louder; at zero, the
+  // music ducks briefly to make room for sfx-final-bell, then eases back up.
   const prevSecs = useRef<number | null>(null);
   const prevDone = useRef(false);
   useEffect(() => {
     const secsLeft = Math.ceil(d / 1000);
     if (!prevDone.current) {
-      if (secsLeft >= 1 && secsLeft <= 10 && prevSecs.current !== secsLeft) {
-        audio.playSfx('tick', { volume: 0.3 + (10 - secsLeft) * 0.05 });
+      const inSwell = secsLeft >= 1 && secsLeft <= 10;
+      audio.setCountdownSwell(inSwell);
+      if (inSwell && prevSecs.current !== secsLeft) {
+        audio.playSfx('tick', { volume: 0.3 + (10 - secsLeft) * 0.05, vary: true });
       }
-      if (done) audio.playSfx('final-bell', { volume: 1, minIntervalMs: 0 });
+      if (done) { audio.duckForFinalBell(); audio.playSfx('final-bell', { volume: 1, minIntervalMs: 0 }); }
     }
     prevSecs.current = secsLeft;
     prevDone.current = done;

@@ -13,6 +13,9 @@ export function onSleighLap(fn: () => void) { sleighLapCb = fn; }
 export function onSleighHidden(fn: () => void) { sleighHideCb = fn; }
 /** Called the instant the sleigh finishes its swoop and snaps into the parked/hover spot in front of the lens — the actual "it's here" moment, well after the click that started the arc. */
 export function onSleighArrived(fn: () => void) { sleighArrivedCb = fn; }
+let treeFlash = 0;
+/** Brightens the tree's point light for about a second, synced to sfx-tree-twinkle's random timer in Countdown.tsx. */
+export function triggerTreeFlash() { treeFlash = 1; }
 /** Called the instant the parked sleigh is clicked again and sets off back into the sky. */
 export function onSleighDepart(fn: () => void) { sleighDepartCb = fn; }
 /*WORLD-START*/
@@ -602,7 +605,7 @@ const CT={group:new T.Group(),pts:null,ok:false};
 const look=new T.Vector3(0,6.5,0);let mx=0,my=0,sx=0,sy=0;
 function camAt(t){sx+=(mx-sx)*.03;sy+=(my-sy)*.03;const a=t*.04+sx*.6+.6,r=30+Math.sin(t*.07)*1.8-sy*1.2,y=Math.max(4.5,8+Math.sin(t*.05)*1.6-sy*2);
  camera.position.set(Math.sin(a)*r+Math.sin(t*1.3)*.04,y+Math.sin(t*1.7)*.03,Math.cos(a)*r);look.set(Math.sin(t*.11)*1.5,12.5+Math.sin(t*.09)*1.2-sy*2,0);camera.lookAt(look);treeL.intensity=26+Math.sin(t*3)*2}
-return{scene,camera,envMats,CT,santa,update(t,dt){camAt(t);for(const f of upd)f(t,dt)},mouse(x,y){mx=x;my=y},gust(){gust=1},sleighHit,sleighNotice,sleighReveal,sleighCancel,sleighParked,sleighRelease}}
+return{scene,camera,envMats,CT,santa,update(t,dt){camAt(t);if(treeFlash>0){treeFlash=Math.max(0,treeFlash-dt);treeL.intensity+=treeFlash*18}for(const f of upd)f(t,dt)},mouse(x,y){mx=x;my=y},gust(){gust=1},sleighHit,sleighNotice,sleighReveal,sleighCancel,sleighParked,sleighRelease}}
 /*WORLD-END*/
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const typed: (T: typeof import('three')) => any = makeWorld;
