@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import seed from './seed.json';
 
-export interface Team { id: string; name: string; color: string }
+export interface Team { id: string; name: string; color: string; members?: string[] }
 export interface Task { id: string; name: string }
 export interface State {
   title: string;
@@ -11,6 +11,8 @@ export interface State {
   tasks: Task[];
   /** scores[teamId][taskId] */
   scores: Record<string, Record<string, number>>;
+  /** Lottery draw counts, keyed "teamId::memberName" — how many times each member has been picked. */
+  lotteryPicks?: Record<string, number>;
 }
 
 const KEY = 'xmas-celebration-state-v1';
