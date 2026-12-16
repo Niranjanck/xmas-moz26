@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/sso-game",
+      "destination": "https://api.secretsantaorganizer.com/en/api/participant/58lzpvxtaeck08sc00soscc8wk808kg/game"
+    }
+  ]
+}
