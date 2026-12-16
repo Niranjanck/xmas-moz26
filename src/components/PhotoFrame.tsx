@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PillLink from './PillLink';
-import { FRAME_STYLES, assetsReady, loadPhoto, photoFit, renderFramed, type FrameOptions } from '../frame';
+import { FRAME_STYLES, MOMENTS_H, MOMENTS_W, OUT_H, OUT_W, assetsReady, loadPhoto, photoFit, renderFramed, type FrameOptions } from '../frame';
 import { detectFace, warmUpFaceDetector } from '../face';
 
 type Photo = ImageBitmap | HTMLImageElement;
@@ -15,7 +15,7 @@ export default function PhotoFrame() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
-  const [opts, setOpts] = useState<FrameOptions>({ style: 'classic', zoom: 1, panX: 0.5, panY: 0.5, face: null, caption: 'Merry Christmas!' });
+  const [opts, setOpts] = useState<FrameOptions>({ style: 'moments', zoom: 1, panX: 0.5, panY: 0.5, face: null });
   const [faceState, setFaceState] = useState<'idle' | 'looking' | 'found' | 'none'>('idle');
   const [art, setArt] = useState(0); // bumps when the Santa artwork has loaded, so the preview redraws
   const canvasHost = useRef<HTMLDivElement>(null);
@@ -82,6 +82,7 @@ export default function PhotoFrame() {
     setOpts(o => ({ ...o, panX: Math.min(1, Math.max(0, o.panX + v[0])), panY: Math.min(1, Math.max(0, o.panY + v[1])) }));
   };
   const moved = opts.panX !== 0.5 || opts.panY !== 0.5;
+  const aspectRatio = opts.style === 'moments' ? `${MOMENTS_W}/${MOMENTS_H}` : `${OUT_W}/${OUT_H}`;
 
   const blob = () => new Promise<Blob>((res, rej) => out.current ? out.current.toBlob(b => (b ? res(b) : rej(new Error('Could not create the image.'))), 'image/jpeg', 0.92) : rej(new Error('Nothing to save yet.')));
 
@@ -116,6 +117,7 @@ export default function PhotoFrame() {
             {!photo ? (
               <label
                 className={'fr-drop' + (drag ? ' over' : '')}
+                style={{ aspectRatio }}
                 onDragOver={e => { e.preventDefault(); setDrag(true); }}
                 onDragLeave={() => setDrag(false)}
                 onDrop={e => { e.preventDefault(); setDrag(false); take(e.dataTransfer.files[0]); }}
@@ -129,6 +131,7 @@ export default function PhotoFrame() {
               <>
                 <div
                   className={'fr-preview drag' + (grab ? ' grabbing' : '')}
+                  style={{ aspectRatio }}
                   ref={canvasHost}
                   tabIndex={0}
                   role="group"
@@ -157,14 +160,9 @@ export default function PhotoFrame() {
               <input type="range" min={1} max={3} step={0.05} value={opts.zoom} onChange={e => set('zoom', +e.target.value)} disabled={!photo} />
             </label>
 
-            <label className="fr-field">
-              <span>Message</span>
-              <input type="text" maxLength={40} value={opts.style === 'santa' ? '' : opts.caption} placeholder={opts.style === 'santa' ? 'Not used in this frame' : 'Leave empty for no message'} disabled={opts.style === 'santa'} onChange={e => set('caption', e.target.value)} />
-            </label>
-
             <div className="fr-actions">
-              <button type="button" className="btn pri" onClick={download} disabled={!photo}>Download</button>
-              {canShare && <button type="button" className="btn" onClick={share} disabled={!photo}>Share</button>}
+              {canShare && <button type="button" className="btn pri" onClick={share} disabled={!photo}>Share</button>}
+              <button type="button" className={'btn' + (canShare ? '' : ' pri')} onClick={download} disabled={!photo}>Download</button>
               {photo && <button type="button" className="btn" onClick={() => input.current ? input.current.click() : (setPhoto(null))}>Change photo</button>}
             </div>
             {photo && <input ref={input} className="fr-hidden" type="file" accept="image/*" onChange={e => { take(e.target.files?.[0]); e.target.value = ''; }} aria-label="Choose another photo" tabIndex={-1} />}
