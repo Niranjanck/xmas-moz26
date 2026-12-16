@@ -8,6 +8,8 @@ import seed from './seed.json';
 export interface Team {
   id: string; name: string; color: string; order?: number;
   members?: string[];
+  /** Marked by the organisers (never guessed). Only used to filter the lottery; stored as plain lists because names can contain characters Firebase keys can't. */
+  male?: string[]; female?: string[];
 }
 export interface Task { id: string; name: string; order?: number }
 export interface State {
@@ -80,7 +82,7 @@ const toDb = (s: State): DbState => ({
 const fromDb = (d: DbState): State => ({
   title: d.title ?? seed.title,
   event: d.event ?? seed.event,
-  teams: fromKeyed<Team>(d.teams).map((t) => ({ ...t, members: readMembers(t.members) })),
+  teams: fromKeyed<Team>(d.teams).map((t) => ({ ...t, members: readMembers(t.members), male: readMembers(t.male), female: readMembers(t.female) })),
   tasks: fromKeyed<Task>(d.tasks),
   scores: d.scores ?? {},
   lotteryPicks: mapKeys(d.lotteryPicks, decodeURIComponent),

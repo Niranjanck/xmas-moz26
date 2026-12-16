@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { uid, update, type State } from '../store';
+import { bulkMark, genderOf, nextGender, parseNames, setGender, type Gender } from '../gender';
 import LotteryStage, { type StageGroup } from './LotteryStage';
 
 const key = (teamId: string, name: string) => `${teamId}::${name}`;
@@ -38,7 +39,16 @@ function TeamColumn({ team }: { team: State['teams'][number] }) {
     setInput('');
   };
   const remove = (name: string) =>
-    update((d) => { const t = d.teams.find((x) => x.id === team.id); if (t?.members) t.members = t.members.filter((m) => m !== name); });
+    update((d) => {
+      const t = d.teams.find((x) => x.id === team.id);
+      if (!t?.members) return;
+      t.members = t.members.filter((m) => m !== name);
+      t.male = (t.male || []).filter((m) => m !== name);
+      t.female = (t.female || []).filter((m) => m !== name);
+    });
+  const cycleGender = (name: string) =>
+    update((d) => { const t = d.teams.find((x) => x.id === team.id); if (t) setGender(t, name, nextGender(genderOf(t, name))); });
+  const counts = members.reduce((c, m) => { const g = genderOf(team, m); c[g ?? 'none']++; return c; }, { male: 0, female: 0, none: 0 });
 
   return (
     <div className="m-col">
@@ -47,17 +57,59 @@ function TeamColumn({ team }: { team: State['teams'][number] }) {
         <b>{team.name}</b>
         <span className="m-count">{members.length}</span>
       </div>
+      {members.length > 0 && <p className="m-gsum">{counts.male} male · {counts.female} female · {counts.none} not marked</p>}
       <form className="m-add" onSubmit={add}>
         <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Name, or Name, Name, Name…" aria-label={`Add members to ${team.name}`} />
         <button className="btn pri" disabled={!input.trim()}>Add</button>
       </form>
       <div className="m-list">
         {[...members].sort(byName).map((m) => (
-          <RemoveChip key={m} label={`${m} from ${team.name}`} onConfirm={() => remove(m)}>{m}</RemoveChip>
+          <RemoveChip key={m} label={`${m} from ${team.name}`} onConfirm={() => remove(m)}>
+            <span className="m-who">
+              <span className="m-name">{m}</span>
+              <button type="button" className={`m-gender ${genderOf(team, m) ?? ''}`} onClick={() => cycleGender(m)}
+                aria-label={`${m}: ${genderOf(team, m) ?? 'not marked'}. Click to change.`} title="Click to change: not marked, male, female">
+                {genderOf(team, m) === 'male' ? 'M' : genderOf(team, m) === 'female' ? 'F' : '–'}
+              </button>
+            </span>
+          </RemoveChip>
         ))}
         {!members.length && <span className="sub">No members yet.</span>}
       </div>
     </div>
+  );
+}
+
+/** Paste lists of names to mark many people at once. Names are matched to members (ignoring case and spaces) in every team. */
+function BulkGender() {
+  const [maleText, setMaleText] = useState('');
+  const [femaleText, setFemaleText] = useState('');
+  const [result, setResult] = useState('');
+  const apply = () => {
+    const males = parseNames(maleText), females = parseNames(femaleText);
+    let r: ReturnType<typeof bulkMark> = { male: 0, female: 0, both: [], unmatched: [] };
+    update((d) => { r = bulkMark(d.teams, males, females); });
+    setResult([
+      `Marked ${r.male} male and ${r.female} female.`,
+      r.both.length ? `In both lists, skipped: ${r.both.join(', ')}.` : '',
+      r.unmatched.length ? `Not found in any team: ${r.unmatched.join(', ')}.` : '',
+    ].filter(Boolean).join(' '));
+    if (!r.unmatched.length && !r.both.length) { setMaleText(''); setFemaleText(''); }
+  };
+
+  return (
+    <details className="m-bulk">
+      <summary>Mark genders in bulk</summary>
+      <p className="sub">Paste names, separated by commas or one per line. Only the people you list are changed. This is used only to filter the lottery.</p>
+      <div className="m-bulk-grid">
+        <label>Male<textarea value={maleText} onChange={(e) => setMaleText(e.target.value)} placeholder="Name, Name, Name…" /></label>
+        <label>Female<textarea value={femaleText} onChange={(e) => setFemaleText(e.target.value)} placeholder="Name, Name, Name…" /></label>
+      </div>
+      <div className="row">
+        <button type="button" className="btn pri" disabled={!maleText.trim() && !femaleText.trim()} onClick={apply}>Apply</button>
+        {result && <p className="sub" role="status">{result}</p>}
+      </div>
+    </details>
   );
 }
 
@@ -78,6 +130,7 @@ function Lottery({ state, picked, setPicked, onClose }: {
   const [scope, setScope] = useState('all');
   const [count, setCount] = useState('1');
   const [exclude, setExclude] = useState(true);
+  const [who, setWho] = useState<'all' | Gender>('all');
   const [results, setResults] = useState<Pick[] | null>(null);
   const [note, setNote] = useState('');
   // a draw waiting to be shown on the stage; it only counts (results + history) once the reels have all landed
@@ -87,9 +140,15 @@ function Lottery({ state, picked, setPicked, onClose }: {
     .filter((t) => scope === 'all' || t.id === scope)
     .map((t) => ({
       teamId: t.id, teamName: t.name,
-      members: (t.members || []).map((name) => ({ key: key(t.id, name), teamId: t.id, teamName: t.name, color: t.color, name })),
+      members: (t.members || [])
+        .filter((name) => who === 'all' || genderOf(t, name) === who)
+        .map((name) => ({ key: key(t.id, name), teamId: t.id, teamName: t.name, color: t.color, name })),
     })),
-  [state.teams, scope]);
+  [state.teams, scope, who]);
+  // with a male/female filter on, people who are not marked are left out of the draw: say how many
+  const unmarked = who === 'all' ? 0 : state.teams
+    .filter((t) => scope === 'all' || t.id === scope)
+    .reduce((s, t) => s + (t.members || []).filter((n) => genderOf(t, n) === undefined).length, 0);
   const poolTotal = teamPools.reduce((s, t) => s + t.members.length, 0);
   const pickedInScope = teamPools.reduce((s, t) => s + t.members.filter((m) => picked[m.key] > 0).length, 0);
   const perTeam = scope === 'all';
@@ -159,12 +218,19 @@ function Lottery({ state, picked, setPicked, onClose }: {
           <option value="all">All teams</option>
           {state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select></label>
+        <label style={{ flex: '0 1 150px' }}>Who<select value={who} onChange={(e) => setWho(e.target.value as 'all' | Gender)}>
+          <option value="all">Everyone</option>
+          <option value="male">Male only</option>
+          <option value="female">Female only</option>
+        </select></label>
         <label style={{ flex: '0 1 140px' }}>{perTeam ? 'Count per team' : 'Count'}<input type="number" min={1} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} /></label>
         <label className="m-check"><input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} />Exclude already selected</label>
         <button type="button" className="btn ok" disabled={!poolTotal} onClick={draw}>Draw</button>
       </div>
       {note && <p className="err" style={{ color: 'var(--gold)' }}>{note}</p>}
-      <p className="sub">{pickedInScope} member{pickedInScope === 1 ? '' : 's'} picked so far out of {poolTotal} in this scope.</p>
+      <p className="sub">{pickedInScope} member{pickedInScope === 1 ? '' : 's'} picked so far out of {poolTotal} in this scope{who === 'all' ? '' : ` (${who} only)`}.</p>
+      {who !== 'all' && unmarked > 0 && <p className="sub">{unmarked} member{unmarked === 1 ? ' is' : 's are'} not marked male or female and will not be drawn. Mark them on the team lists, or use “Mark genders in bulk”.</p>}
+      {who !== 'all' && poolTotal === 0 && <p className="err" style={{ color: 'var(--gold)' }}>Nobody is marked {who} in this scope yet.</p>}
       {stage && (
         <LotteryStage
           groups={stage.groups}
@@ -264,6 +330,7 @@ export default function Members({ state }: { state: State }) {
             <button type="button" className="btn pri" onClick={() => setLottoOpen((o) => !o)}>{lottoOpen ? 'Hide lottery' : '🎟 Take a lott'}</button>
           </div>
           <p className="sub">Add people to each team. Paste comma-separated names to add several at once.</p>
+          <BulkGender />
         </div>
         {lottoOpen && <Lottery state={state} picked={picked} setPicked={setPicked} onClose={() => setLottoOpen(false)} />}
         <div className="m-grid">

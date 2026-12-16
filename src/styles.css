@@ -425,3 +425,18 @@ body.gl3d .cd-ui{padding-bottom:16px}
 .lt-actions .btn{min-height:56px;padding:0 28px;font-size:18px}
 .lt-actions .btn:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:720px){.lt-cols{grid-template-columns:minmax(0,1fr)}.lt-actions .btn{flex:1 1 100%}}
+/* members: gender marking (set by the organisers, used only to filter the lottery) */
+.m-who{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.m-name{min-width:0;overflow-wrap:anywhere}
+.m-gender{flex:none;min-width:34px;min-height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:#0a1130;color:var(--mute);font:700 12px Outfit,sans-serif;letter-spacing:.04em}
+.m-gender.male{border-color:rgba(127,233,255,.6);background:rgba(127,233,255,.1);color:var(--ice)}
+.m-gender.female{border-color:rgba(255,150,205,.6);background:rgba(255,150,205,.1);color:#ffb3dc}
+.m-gender:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.m-gsum{margin:-4px 0 10px;font-size:13px;color:var(--mute)}
+.m-bulk{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.m-bulk summary{cursor:pointer;font-weight:700;color:var(--ice)}
+.m-bulk[open] summary{margin-bottom:6px}
+.m-bulk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 12px}
+.m-bulk textarea{display:block;width:100%;min-height:96px;margin-top:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(7,11,30,.6);color:inherit;font:inherit;resize:vertical}
+.m-bulk textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(max-width:600px){.m-bulk-grid{grid-template-columns:minmax(0,1fr)}}
