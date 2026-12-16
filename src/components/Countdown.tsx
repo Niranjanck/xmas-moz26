@@ -97,6 +97,7 @@ export default function Countdown({ state }: { state: State }) {
       <canvas id="city" ref={canvas} aria-hidden="true" />
       {gl === false && <div className="nogl" />}
       <PillLink href="#race" label="Team score" />
+      <PillLink href="#frame" label="Frame your photo" row2 />
       <div className="cd-ui">
         <div className="cd-top"><h1 className="sr">{state.title || 'Christmas Celebration'}</h1></div>
         <div>

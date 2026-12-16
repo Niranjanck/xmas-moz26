@@ -4,13 +4,14 @@ import Countdown from './components/Countdown';
 import Race from './components/Race';
 import Admin from './components/Admin';
 import AdminGate from './components/AdminGate';
+import PhotoFrame from './components/PhotoFrame';
 import Effects from './components/Effects';
 import AudioControls from './components/AudioControls';
 import { audio } from './audio';
 import { isAdminUnlocked, setAdminUnlocked } from './auth';
 
-type Page = 'countdown' | 'race' | 'admin';
-const PAGES: Page[] = ['countdown', 'race', 'admin'];
+type Page = 'countdown' | 'race' | 'admin' | 'frame';
+const PAGES: Page[] = ['countdown', 'race', 'admin', 'frame'];
 const fromHash = (): Page => {
   const h = location.hash.slice(1) as Page;
   return PAGES.includes(h) ? h : 'countdown';
@@ -42,7 +43,7 @@ export default function App() {
     return () => { removeEventListener('hashchange', onHash); removeEventListener('keydown', onKey); };
   }, []);
 
-  useEffect(() => { document.title = page === 'admin' ? 'Control room · Christmas celebration' : 'Christmas celebration'; }, [page]);
+  useEffect(() => { document.title = page === 'admin' ? 'Control room · Christmas celebration' : page === 'frame' ? 'Frame your photo · Christmas celebration' : 'Christmas celebration'; }, [page]);
 
   const firstNav = useRef(true);
   useEffect(() => {
@@ -63,8 +64,9 @@ export default function App() {
       )}
       {page === 'countdown' && <Countdown state={state} />}
       {page === 'race' && <Race state={state} />}
+      {page === 'frame' && <PhotoFrame />}
       {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate onUnlock={() => { setAdminUnlocked(); setUnlocked(true); }} />)}
-      <Effects snow={page === 'race'} idleFade={page === 'race'} behind={page === 'race'} />
+      <Effects snow={page === 'race' || page === 'frame'} idleFade={page === 'race'} behind={page === 'race' || page === 'frame'} />
       <AudioControls />
     </>
   );

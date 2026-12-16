@@ -11,7 +11,7 @@ const SPARKS = [
  * Always visible, no idle fade. `clearHash` is for the link back to the default (Countdown) screen: instead of
  * leaving "#countdown" in the address bar, it drops the hash entirely so the URL reads as a clean root/path.
  */
-export default function PillLink({ href, label, clearHash }: { href: string; label: string; clearHash?: boolean }) {
+export default function PillLink({ href, label, clearHash, row2 }: { href: string; label: string; clearHash?: boolean; row2?: boolean }) {
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (!clearHash || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -19,7 +19,7 @@ export default function PillLink({ href, label, clearHash }: { href: string; lab
     dispatchEvent(new Event('hashchange'));
   };
   return (
-    <a href={href} className="pill-link" onClick={onClick}>
+    <a href={href} className={row2 ? 'pill-link row2' : 'pill-link'} onClick={onClick}>
       <span className="sheen" />
       {SPARKS.map((s, i) => (
         <span
