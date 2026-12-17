@@ -382,7 +382,16 @@ const santa=new T.Group();scene.add(santa);
   rideU=0;rideS=0;rideMode='arc';rideBusy=false;santa.visible=true;sleighHideCb()};
  const sil=new T.MeshBasicMaterial({color:0x030409,fog:false}),silL=new T.LineBasicMaterial({color:0x030409,fog:false});lead.nose.material.fog=false;
  const RIDE_R1=24,RIDE_Y1=8.6,RIDE_SC=0.48;
- function stopAt(out){out.copy(camera.position).addScaledVector(camera.getWorldDirection(_end),5.45);out.y-=0.9}
+ // The banner's world-space reach once parked: the hitch offset (2.15) plus the fully-open cloth width (7.2).
+ const BANNER_REACH=9.35;
+ // Phone aspects have much less horizontal FOV than wide screens at the same vertical FOV, so a fixed
+ // park distance leaves the banner's fixed-length reach swinging outside the frustum on mobile. Push the
+ // park spot back just far enough that it always fits, instead of a distance tuned only for wide screens.
+ function hoverDist(){
+  const halfReach=(BANNER_REACH*RIDE_SC)/2+1,vf=camera.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*camera.aspect);
+  return Math.min(11,Math.max(5.45,halfReach/Math.tan(hf)/0.78));
+ }
+ function stopAt(out){out.copy(camera.position).addScaledVector(camera.getWorldDirection(_end),hoverDist());out.y-=0.9}
  function ridePos(u,out){if(u<=rideLeadU){const f=rideLeadU>0?u/rideLeadU:1;out.copy(rideFrom).addScaledVector(rideHead,16*f);out.y=rideY0;return}
   const f=(u-rideLeadU)/Math.max(1e-4,1-rideLeadU),s=1-Math.pow(1-f,1.55),rs=Math.min(1,s/.48),rse=rs*rs*(3-2*rs);
   const ang=rideAng0+rideDAng*s,R=rideR0+(RIDE_R1-rideR0)*rse,y=rideY0+(RIDE_Y1-rideY0)*rse;out.set(Math.sin(ang)*R,y,Math.cos(ang)*R);
@@ -398,8 +407,11 @@ const santa=new T.Group();scene.add(santa);
    const rs=Math.min(1,rideS/.48),rse=rs*rs*(3-2*rs);
    santa.scale.setScalar(rideS0+(RIDE_SC-rideS0)*rse);
    santa.rotateZ(Math.sin(Math.PI*Math.min(1,f))*.34*rideSpin);santa.visible=true;if(u>=1){rideMode='hover';sleighArrivedCb()}}
-  if(rideMode==='hover'){stopAt(_p);_p.y+=Math.sin(t*1.15)*.08;santa.position.copy(_p);
+  if(rideMode==='hover'){stopAt(_p);_p.y+=Math.sin(t*1.15)*.08;
    const dx=camera.position.x,dz=camera.position.z,hl=Math.hypot(dx,dz)||1;rideFace.set(rideSpin*dz/hl,0,-rideSpin*dx/hl);
+   // the banner trails from santa along rideFace, so centre the sleigh+banner pair on the camera's
+   // forward point (not just the sleigh) — otherwise the banner swings off-screen on narrow aspects
+   santa.position.copy(_p).addScaledVector(rideFace,(BANNER_REACH*RIDE_SC)/2);
    _b.copy(santa.position).addScaledVector(rideFace,14);santa.lookAt(_b);
    santa.rotateZ(Math.sin(t*.7)*.02);santa.scale.setScalar(RIDE_SC);santa.visible=true}
   if(rideMode==='away'){rideU=Math.min(1,rideU+dt/2.6);const u=rideU*rideU*(3-2*rideU),x=(p*2-1)*95*k;
