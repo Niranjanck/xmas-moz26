@@ -108,6 +108,7 @@ export default function Countdown({ state }: { state: State }) {
         <PillLink href="#teams" label="Teams" />
         <PillLink href="#race" label="Team score" />
         <PillLink href="#frame" label="Frame your photo" />
+        <PillLink href="#letters" label="Wishes wall" />
       </div>
       <div className="cd-ui">
         <div className="cd-top"><h1 className="sr">{state.title || 'Christmas Celebration'}</h1></div>

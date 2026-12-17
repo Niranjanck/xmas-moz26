@@ -12,6 +12,8 @@ export interface Team {
   male?: string[]; female?: string[];
 }
 export interface Task { id: string; name: string; order?: number }
+/** An anonymous note on the Letters wall. New letters need `approved` by the Control room before they show publicly; `flagged` hides an already-approved one again. */
+export interface Letter { id: string; text: string; at: number; approved?: boolean; flagged?: boolean; order?: number }
 export interface State {
   title: string;
   /** Local date and time of the event, "YYYY-MM-DDTHH:mm". */
@@ -22,6 +24,7 @@ export interface State {
   scores: Record<string, Record<string, number>>;
   /** Lottery draw counts, keyed "teamId::memberName" — how many times each member has been picked. */
   lotteryPicks?: Record<string, number>;
+  letters?: Letter[];
 }
 
 /** Connection to the database. `loaded` means `state` holds live data, not just this browser's last copy. */
@@ -29,7 +32,7 @@ export interface SyncStatus { online: boolean; loaded: boolean; error: string | 
 
 type Keyed<T> = Record<string, Omit<T, 'id'>>;
 /** Shape stored at /party. Firebase drops empty objects, so any part can be missing. */
-interface DbState { title?: string; event?: string; teams?: Keyed<Team>; tasks?: Keyed<Task>; scores?: State['scores']; lotteryPicks?: State['lotteryPicks'] }
+interface DbState { title?: string; event?: string; teams?: Keyed<Team>; tasks?: Keyed<Task>; scores?: State['scores']; lotteryPicks?: State['lotteryPicks']; letters?: Keyed<Letter> }
 
 const CACHE_KEY = 'xmas-party-cache-v2';
 /** Data from before the move to Firebase. Only read, never overwritten. */
@@ -78,6 +81,7 @@ const mapKeys = <T,>(o: Record<string, T> = {}, fn: (k: string) => string): Reco
 const toDb = (s: State): DbState => ({
   title: s.title, event: s.event, teams: toKeyed(s.teams), tasks: toKeyed(s.tasks), scores: s.scores,
   lotteryPicks: mapKeys(s.lotteryPicks, encodeKey),
+  letters: toKeyed(s.letters ?? []),
 });
 const fromDb = (d: DbState): State => ({
   title: d.title ?? seed.title,
@@ -86,6 +90,7 @@ const fromDb = (d: DbState): State => ({
   tasks: fromKeyed<Task>(d.tasks),
   scores: d.scores ?? {},
   lotteryPicks: mapKeys(d.lotteryPicks, decodeURIComponent),
+  letters: fromKeyed<Letter>(d.letters),
 });
 
 /** Collects the smallest set of path writes that turns `a` into `b` (null deletes). */
@@ -166,6 +171,23 @@ export function update(fn: (draft: State) => void): void {
 export function addPoints(teamId: string, taskId: string, points: number): void {
   // Written at the team's row: increments under a nested key ("scores/a/b") don't stack locally while unsent.
   write({ [taskId]: increment(points) }, child(party, `scores/${teamId}`));
+}
+
+/** Post a letter to the wall. No sign-in needed: anyone can post, same as the database rules allow. */
+export function addLetter(text: string): void {
+  const trimmed = text.trim().slice(0, 500);
+  if (!trimmed) return;
+  update((d) => { d.letters = d.letters || []; d.letters.push({ id: uid('l'), text: trimmed, at: Date.now() }); });
+}
+
+/** Flag or unflag a letter. Anyone can flag (hides it from the public wall); only the Control room can unflag. */
+export function setLetterFlag(id: string, flagged: boolean): void {
+  update((d) => { const l = (d.letters || []).find((x) => x.id === id); if (l) l.flagged = flagged; });
+}
+
+/** Approve (or un-approve) a letter. Only the Control room does this; new letters are not public until approved. */
+export function setLetterApproved(id: string, approved: boolean): void {
+  update((d) => { const l = (d.letters || []).find((x) => x.id === id); if (l) l.approved = approved; });
 }
 
 export function resetToSeed(): void { update((d) => Object.assign(d, structuredClone(seed as State))); }

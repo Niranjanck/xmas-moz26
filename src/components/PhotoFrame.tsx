@@ -142,7 +142,7 @@ export default function PhotoFrame() {
               </>
             )}
             {error && <p className="fr-error" role="alert">{error}</p>}
-            {photo && opts.style === 'santa' && faceState === 'none' && <p className="fr-note">We could not find a face automatically, so the whole photo is shown. Drag and zoom to put the face in the frame.</p>}
+            {photo && (opts.style === 'santa' || opts.style === 'santaBoy') && faceState === 'none' && <p className="fr-note">We could not find a face automatically, so the whole photo is shown. Drag and zoom to put the face in the frame.</p>}
           </div>
 
           <div className="fr-panel">

@@ -7,13 +7,15 @@ import Admin from './components/Admin';
 import Members from './components/Members';
 import AdminGate from './components/AdminGate';
 import PhotoFrame from './components/PhotoFrame';
+import Letters from './components/Letters';
+import Approve from './components/Approve';
 import Effects from './components/Effects';
 import AudioControls from './components/AudioControls';
 import { audio } from './audio';
 import { signOut, useSignedIn } from './auth';
 
-type Page = 'countdown' | 'race' | 'teams' | 'admin' | 'members' | 'frame';
-const PAGES: Page[] = ['countdown', 'race', 'teams', 'admin', 'members', 'frame'];
+type Page = 'countdown' | 'race' | 'teams' | 'admin' | 'members' | 'frame' | 'letters' | 'approve';
+const PAGES: Page[] = ['countdown', 'race', 'teams', 'admin', 'members', 'frame', 'letters', 'approve'];
 const fromHash = (): Page => {
   const h = location.hash.slice(1) as Page;
   return PAGES.includes(h) ? h : 'countdown';
@@ -51,6 +53,8 @@ export default function App() {
     document.title = page === 'admin' ? 'Control room · Christmas celebration'
       : page === 'members' ? 'Members · Christmas celebration'
       : page === 'frame' ? 'Frame your photo · Christmas celebration'
+      : page === 'letters' ? 'Wishes wall · Christmas celebration'
+      : page === 'approve' ? 'Approve wishes · Christmas celebration'
       : 'Christmas celebration';
   }, [page]);
 
@@ -63,12 +67,13 @@ export default function App() {
 
   return (
     <>
-      {(page === 'admin' || page === 'members') && unlocked && (
+      {(page === 'admin' || page === 'members' || page === 'approve') && unlocked && (
         <nav aria-label="Screens">
           <a href="#countdown">Countdown</a>
           <a href="#race">Race</a>
           <a href="#teams">Teams</a>
           <a href="#admin" className={page === 'admin' ? 'on' : ''}>Control room</a>
+          <a href="#approve" className={page === 'approve' ? 'on' : ''}>Approve</a>
           <a href="#members" className={page === 'members' ? 'on' : ''}>Members</a>
           <button type="button" onClick={toggleFullscreen}>Present</button>
           <button type="button" onClick={signOut}>Sign out</button>
@@ -78,7 +83,9 @@ export default function App() {
       {page === 'race' && <Race state={state} />}
       {page === 'teams' && <Teams state={state} />}
       {page === 'frame' && <PhotoFrame />}
+      {page === 'letters' && <Letters state={state} />}
       {page === 'admin' && (unlocked ? <Admin state={state} /> : <AdminGate signedIn={signedIn} />)}
+      {page === 'approve' && (unlocked ? <Approve state={state} /> : <AdminGate signedIn={signedIn} />)}
       {page === 'members' && (unlocked ? <Members state={state} /> : <AdminGate signedIn={signedIn} />)}
       <Effects snow={page === 'race' || page === 'frame'} idleFade={page === 'race'} behind={page === 'race' || page === 'frame'} />
       <AudioControls />

@@ -3,9 +3,10 @@
  * Nothing is uploaded: the photo is decoded, framed and exported locally.
  */
 import santaGirlUrl from './assets/santa-girl.png';
+import santaBoyUrl from './assets/santa_boy.png';
 import momentsOverlayUrl from './assets/happy-moments-overlay.png';
 
-export type FrameStyle = 'santa' | 'moments';
+export type FrameStyle = 'santa' | 'santaBoy' | 'moments';
 
 /** A detected face, in source-photo pixels. */
 export interface FaceBox { x: number; y: number; w: number; h: number }
@@ -13,6 +14,7 @@ export interface FaceBox { x: number; y: number; w: number; h: number }
 export const FRAME_STYLES: { id: FrameStyle; label: string }[] = [
   { id: 'moments', label: 'Happy Moments' },
   { id: 'santa', label: 'Santa girl' },
+  { id: 'santaBoy', label: 'Santa boy' },
 ];
 
 export interface FrameOptions {
@@ -22,7 +24,7 @@ export interface FrameOptions {
   /** Where the photo sits inside its window: 0 = left/top edge, 0.5 = centred, 1 = right/bottom edge */
   panX: number;
   panY: number;
-  /** Where the face is in the photo; only the Santa girl frame uses it (it shows just the face) */
+  /** Where the face is in the photo; only the Santa girl/boy frames use it (they show just the face) */
   face: FaceBox | null;
 }
 
@@ -82,14 +84,81 @@ function band(c: CanvasRenderingContext2D, W: number, H: number) {
 
 const loadImg = (el: HTMLImageElement, url: string) => new Promise<void>(res => { el.onload = () => res(); el.onerror = () => res(); el.src = url; });
 
-/* ---------- Santa girl: the photo's face shows through the character's blank face ---------- */
+/* ---------- Santa girl / Santa boy: the photo's face shows through the character's blank face ---------- */
 const santaImg = new Image();
+const santaBoyImg = new Image();
 /* ---------- Happy Moments: the brand overlay (snow, logo, footer) PNG, drawn on top of the photo ---------- */
 const momentsImg = new Image();
 /** Resolves once the frame artwork is decoded (frames can be drawn before this, minus the artwork). */
-export const assetsReady: Promise<void> = Promise.all([loadImg(santaImg, santaGirlUrl), loadImg(momentsImg, momentsOverlayUrl)]).then(() => {});
-/** The face hole in the 1080x1350 artwork (slightly oversized so the photo tucks under the hair and collar). */
-const SANTA_WIN = { x: 335, y: 326, w: 376, h: 336 };
+export const assetsReady: Promise<void> = Promise.all([loadImg(santaImg, santaGirlUrl), loadImg(santaBoyImg, santaBoyUrl), loadImg(momentsImg, momentsOverlayUrl)]).then(() => {});
+/** The face hole in the 1080x1350 artwork (slightly oversized so the photo tucks under the hair and collar), one per Santa style. */
+const SANTA_WIN: Record<'santa' | 'santaBoy', { x: number; y: number; w: number; h: number }> = {
+  santa: { x: 335, y: 326, w: 376, h: 336 },
+  santaBoy: { x: 341, y: 323, w: 367, h: 330 },
+};
+const santaArt = (style: 'santa' | 'santaBoy') => (style === 'santaBoy' ? santaBoyImg : santaImg);
+/**
+ * The hole's shape is wherever the artwork is transparent, but generated art sometimes has small stray
+ * transparent specks elsewhere (a gap near a hand or collar) that aren't the face hole. Flood-fill from the
+ * canvas edges to find the real background, then of what's left (the "interior" transparent blobs) keep only
+ * the largest connected one as the hole — everything else is patched opaque in the mask so it can't leak the photo.
+ * Built once per style, lazily, once the artwork has decoded.
+ */
+const holeMasks: Partial<Record<'santa' | 'santaBoy', HTMLCanvasElement>> = {};
+function holeMask(style: 'santa' | 'santaBoy', W: number, H: number): HTMLCanvasElement | null {
+  const img = santaArt(style);
+  if (!img.complete || !img.naturalWidth) return null;
+  let m = holeMasks[style];
+  if (!m) {
+    m = document.createElement('canvas'); m.width = W; m.height = H;
+    const mc = m.getContext('2d')!;
+    mc.drawImage(img, 0, 0, W, H);
+    const id = mc.getImageData(0, 0, W, H);
+    const total = W * H;
+    const transparent = new Uint8Array(total);
+    for (let p = 0, i = 3; p < total; p++, i += 4) transparent[p] = id.data[i] < 50 ? 1 : 0;
+
+    const visited = new Uint8Array(total);
+    const neighborsOf = (p: number) => {
+      const x = p % W, y = (p / W) | 0;
+      return [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1];
+    };
+    const flood = (seeds: number[]) => {
+      const stack = seeds.filter(p => transparent[p] && !visited[p]);
+      stack.forEach(p => (visited[p] = 1));
+      while (stack.length) {
+        const p = stack.pop()!;
+        for (const np of neighborsOf(p)) if (np >= 0 && transparent[np] && !visited[np]) { visited[np] = 1; stack.push(np); }
+      }
+    };
+    // the real background: anything transparent reachable from the canvas edge
+    const border: number[] = [];
+    for (let x = 0; x < W; x++) { border.push(x, (H - 1) * W + x); }
+    for (let y = 0; y < H; y++) { border.push(y * W, y * W + W - 1); }
+    flood(border);
+
+    // whatever transparency is left is enclosed by opaque art — find its connected blobs, keep only the biggest (the face hole)
+    const compId = new Int32Array(total).fill(-1);
+    const compSizes: number[] = [];
+    for (let p = 0; p < total; p++) {
+      if (!transparent[p] || visited[p] || compId[p] !== -1) continue;
+      let size = 0;
+      const stack = [p]; compId[p] = compSizes.length;
+      while (stack.length) {
+        const cp = stack.pop()!; size++;
+        for (const np of neighborsOf(cp)) if (np >= 0 && transparent[np] && !visited[np] && compId[np] === -1) { compId[np] = compSizes.length; stack.push(np); }
+      }
+      compSizes.push(size);
+    }
+    let hole = -1;
+    compSizes.forEach((size, i) => { if (hole === -1 || size > compSizes[hole]) hole = i; });
+
+    for (let p = 0, i = 3; p < total; p++, i += 4) id.data[i] = compId[p] === hole ? 255 : 0;
+    mc.putImageData(id, 0, 0);
+    holeMasks[style] = m;
+  }
+  return m;
+}
 /** The person's own skin colour (median of cheek and forehead patches), so the edge of the face blends into the head. */
 function skinTone(src: CanvasImageSource & { width: number; height: number }, face: FaceBox | null): string {
   const box = face ?? { x: src.width * 0.3, y: src.height * 0.3, w: src.width * 0.4, h: src.height * 0.4 };
@@ -105,15 +174,15 @@ function skinTone(src: CanvasImageSource & { width: number; height: number }, fa
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** The part of the photo that fills the face hole: the detected face (or the whole photo, if none was found), then zoom and drag. */
-function santaRegion(src: { width: number; height: number }, o: Pick<FrameOptions, 'face' | 'zoom' | 'panX' | 'panY'>) {
-  const ar = SANTA_WIN.w / SANTA_WIN.h;
+function santaRegion(src: { width: number; height: number }, win: { x: number; y: number; w: number; h: number }, o: Pick<FrameOptions, 'face' | 'zoom' | 'panX' | 'panY'>) {
+  const ar = win.w / win.h;
   let rw: number, rh: number, cx: number, cy: number;
   if (o.face) {
     rw = Math.max(o.face.w / 0.7, (o.face.h * ar) / 0.84); rh = rw / ar;
     cx = o.face.x + o.face.w / 2; cy = o.face.y + o.face.h / 2 - rh * 0.03;
   } else {
-    const k = Math.max(SANTA_WIN.w / src.width, SANTA_WIN.h / src.height);
-    rw = SANTA_WIN.w / k; rh = SANTA_WIN.h / k; cx = src.width / 2; cy = src.height / 2;
+    const k = Math.max(win.w / src.width, win.h / src.height);
+    rw = win.w / k; rh = win.h / k; cx = src.width / 2; cy = src.height / 2;
   }
   const z = clamp(o.zoom, 1, 3); rw /= z; rh /= z;
   const fit = Math.min(1, src.width / rw, src.height / rh); rw *= fit; rh *= fit;
@@ -121,26 +190,25 @@ function santaRegion(src: { width: number; height: number }, o: Pick<FrameOption
   return { sx: clamp(cx - rw / 2, 0, src.width - rw), sy: clamp(cy - rh / 2, 0, src.height - rh), sw: rw, sh: rh };
 }
 
-function renderSanta(c: CanvasRenderingContext2D, W: number, H: number, src: CanvasImageSource & { width: number; height: number }, o: FrameOptions) {
+function renderSanta(c: CanvasRenderingContext2D, W: number, H: number, src: CanvasImageSource & { width: number; height: number }, o: FrameOptions & { style: 'santa' | 'santaBoy' }) {
   band(c, W, H);
-  // a snowy drift for her to stand on
+  // a snowy drift to stand on
   c.save(); c.fillStyle = '#f4f9ff'; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 24; c.shadowOffsetY = -6;
   c.beginPath(); c.ellipse(W / 2, H - 6, W * 0.46, 78, 0, 0, Math.PI * 2); c.fill(); c.restore();
   // just the face, behind the artwork
-  const r = santaRegion(src, o), { x, y, w, h } = SANTA_WIN;
-  // her skin tone underneath, then the photo faded out toward its edge so it melts into her head
-  c.fillStyle = skinTone(src, o.face); c.fillRect(x, y, w, h);
+  const win = SANTA_WIN[o.style], img = santaArt(o.style);
+  const r = santaRegion(src, win, o), { x, y, w, h } = win;
+  // their skin tone underneath, then the photo on top, both faded out toward the same edge so neither shows as a hard square past the artwork's hole
   const f = document.createElement('canvas'); f.width = w; f.height = h;
   const fc = f.getContext('2d')!;
+  fc.fillStyle = skinTone(src, o.face); fc.fillRect(0, 0, w, h);
   fc.imageSmoothingQuality = 'high';
   fc.drawImage(src, r.sx, r.sy, r.sw, r.sh, 0, 0, w, h);
-  fc.globalCompositeOperation = 'destination-in';
-  fc.translate(w / 2, h / 2); fc.scale(1, h / w);
-  const g = fc.createRadialGradient(0, 0, 0, 0, 0, w / 2);
-  g.addColorStop(0, '#000'); g.addColorStop(0.66, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  fc.fillStyle = g; fc.fillRect(-w / 2, -w / 2, w, w);
+  // mask to the artwork's own hole shape (its inverted alpha), pixel-exact against the hairline/jaw instead of an approximate oval or rect
+  const mask = holeMask(o.style, W, H);
+  if (mask) { fc.globalCompositeOperation = 'destination-in'; fc.drawImage(mask, x, y, w, h, 0, 0, w, h); }
   c.drawImage(f, x, y);
-  if (santaImg.complete && santaImg.naturalWidth) c.drawImage(santaImg, 0, 0, W, H);
+  if (img.complete && img.naturalWidth) c.drawImage(img, 0, 0, W, H);
 }
 
 /* ---------- Happy Moments: full-bleed photo under the mozilor Instagram-story overlay PNG ---------- */
@@ -162,8 +230,8 @@ function renderMoments(c: CanvasRenderingContext2D, W: number, H: number, src: C
 
 /** Size of the photo as drawn, and how far it overflows its window (the room available for dragging), in output pixels. */
 export function photoFit(src: { width: number; height: number }, o: Pick<FrameOptions, 'zoom' | 'style'>) {
-  // Santa girl: dragging moves the face window's view by one window width across the whole range
-  if (o.style === 'santa') return { dw: SANTA_WIN.w, dh: SANTA_WIN.h, overX: SANTA_WIN.w, overY: SANTA_WIN.h };
+  // Santa girl/boy: dragging moves the face window's view by one window width across the whole range
+  if (o.style === 'santa' || o.style === 'santaBoy') { const win = SANTA_WIN[o.style]; return { dw: win.w, dh: win.h, overX: win.w, overY: win.h }; }
   // Happy Moments: the photo is full-bleed behind the story-sized overlay
   const k = Math.max(MOMENTS_W / src.width, MOMENTS_H / src.height) * Math.min(3, Math.max(1, o.zoom));
   const dw = src.width * k, dh = src.height * k;
@@ -176,7 +244,7 @@ export function renderFramed(src: CanvasImageSource & { width: number; height: n
   const W = isMoments ? MOMENTS_W : OUT_W, H = isMoments ? MOMENTS_H : OUT_H;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d')!;
-  if (o.style === 'santa') { renderSanta(c, W, H, src, o); return cv; }
+  if (o.style === 'santa' || o.style === 'santaBoy') { renderSanta(c, W, H, src, o as FrameOptions & { style: 'santa' | 'santaBoy' }); return cv; }
   renderMoments(c, W, H, src, o);
   return cv;
 }

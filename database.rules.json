@@ -2,7 +2,13 @@
   "rules": {
     "party": {
       ".read": true,
-      ".write": "auth != null && auth.uid === 'XUOxghBnd3RHYjEDVwA5DfQsCp93'"
+      ".write": "auth != null && auth.uid === 'XUOxghBnd3RHYjEDVwA5DfQsCp93'",
+      "letters": {
+        "$id": {
+          ".write": "(auth != null && auth.uid === 'XUOxghBnd3RHYjEDVwA5DfQsCp93') || (!data.exists() && newData.exists() && !newData.hasChild('approved')) || (data.exists() && newData.exists() && newData.child('text').val() === data.child('text').val() && newData.child('at').val() === data.child('at').val() && newData.child('order').val() === data.child('order').val() && newData.child('approved').val() === data.child('approved').val() && newData.child('flagged').val() === true)",
+          ".validate": "newData.hasChildren(['text', 'at']) && newData.child('text').isString() && newData.child('text').val().length <= 500"
+        }
+      }
     }
   }
 }
