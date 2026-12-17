@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { addLetter, setLetterFlag, type State } from '../store';
+import { addLetter, type State } from '../store';
 import PillLink from './PillLink';
 
 const MAX_LEN = 500;
@@ -53,8 +53,6 @@ export default function Letters({ state }: { state: State }) {
           {visible.map((l, i) => (
             <article className="note" key={l.id} style={{ ['--tilt' as string]: `${TILTS[i % TILTS.length]}deg` }}>
               <p>{l.text}</p>
-              <button type="button" className="wl-flag" aria-label="Flag this message as inappropriate"
-                onClick={() => setLetterFlag(l.id, true)}>🚩</button>
             </article>
           ))}
           {!visible.length && <p className="sub">No wishes yet — be the first to leave one above.</p>}

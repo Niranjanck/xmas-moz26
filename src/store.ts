@@ -180,7 +180,7 @@ export function addLetter(text: string): void {
   update((d) => { d.letters = d.letters || []; d.letters.push({ id: uid('l'), text: trimmed, at: Date.now() }); });
 }
 
-/** Flag or unflag a letter. Anyone can flag (hides it from the public wall); only the Control room can unflag. */
+/** Flag or unflag a letter. Only the Control room does this (hides it from the public wall). */
 export function setLetterFlag(id: string, flagged: boolean): void {
   update((d) => { const l = (d.letters || []).find((x) => x.id === id); if (l) l.flagged = flagged; });
 }
